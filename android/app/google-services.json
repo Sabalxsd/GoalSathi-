@@ -1,14 +1,32 @@
 {
   "project_info": {
-    "project_number": "566747768668",
-    "firebase_url": "https://analysis-f620d-default-rtdb.firebaseio.com",
-    "project_id": "analysis-f620d",
-    "storage_bucket": "analysis-f620d.firebasestorage.app"
+    "project_number": "368961984605",
+    "project_id": "goal-sathi",
+    "storage_bucket": "goal-sathi.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:566747768668:android:4d15df4c9dbc47def60399",
+        "mobilesdk_app_id": "1:368961984605:android:684de6a66e3e6e8f5995b4",
+        "android_client_info": {
+          "package_name": "com.example.ai39c.ai39c"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyALH6xrTa7A9xWEiL4Lq2IF3ckggq8FsYI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:368961984605:android:46a28052c8fbecc25995b4",
         "android_client_info": {
           "package_name": "com.goalsathi.goalsathi"
         }
@@ -16,7 +34,7 @@
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyAlW9wxtgUXK5vo_QcDJdk-R4M3WzbTnzs"
+          "current_key": "AIzaSyALH6xrTa7A9xWEiL4Lq2IF3ckggq8FsYI"
         }
       ],
       "services": {

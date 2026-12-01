@@ -50,21 +50,19 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyAlW9wxtgUXK5vo_QcDJdk-R4M3WzbTnzs',
-    appId: '1:566747768668:android:4d15df4c9dbc47def60399',
-    messagingSenderId: '566747768668',
-    projectId: 'analysis-f620d',
-    databaseURL: 'https://analysis-f620d-default-rtdb.firebaseio.com',
-    storageBucket: 'analysis-f620d.firebasestorage.app',
+    apiKey: 'AIzaSyALH6xrTa7A9xWEiL4Lq2IF3ckggq8FsYI',
+    appId: '1:368961984605:android:46a28052c8fbecc25995b4',
+    messagingSenderId: '368961984605',
+    projectId: 'goal-sathi',
+    storageBucket: 'goal-sathi.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(
-    apiKey: 'AIzaSyDegHLSqQ91SQHXTd99d1_4mJ4szYf5EPU',
-    appId: '1:566747768668:ios:f9c9d73d1746f99cf60399',
-    messagingSenderId: '566747768668',
-    projectId: 'analysis-f620d',
-    databaseURL: 'https://analysis-f620d-default-rtdb.firebaseio.com',
-    storageBucket: 'analysis-f620d.firebasestorage.app',
+    apiKey: 'AIzaSyBgzwcus8TIzmUxrImE-zVehqbXKH0G8Ys',
+    appId: '1:368961984605:ios:03e5095888d3e31c5995b4',
+    messagingSenderId: '368961984605',
+    projectId: 'goal-sathi',
+    storageBucket: 'goal-sathi.firebasestorage.app',
     iosBundleId: 'com.goalsathi.goalsathi',
   );
 }
