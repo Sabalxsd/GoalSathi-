@@ -1,0 +1,436 @@
+rules_version = '2';
+// Prototype data contract:
+// users/{uid}: uid, firstName, lastName, email, phone, role, status,
+//   createdAt, updatedAt. Contact fields are private to the account owner.
+// teams/{teamId}: name, ownerCoachUid, visibility, createdAt, updatedAt.
+// teams/{teamId}/coaches/{uid}: uid, addedAt.
+// teams/{teamId}/members/{uid}: uid, fullName, position, jerseyNumber,
+//   createdAt, updatedAt. No email/phone is copied into team rosters.
+// teams/{teamId}/matches/{matchId}: opponent, kickoffAt, status, goalsFor,
+//   goalsAgainst, notes, createdAt, updatedAt.
+// reports/{reportId}: reporterUid, targetType, targetId, description, status,
+//   createdAt. auditLogs are written only by trusted Admin SDK functions.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function activeAccount() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status == 'active';
+    }
+
+    function isAdmin() {
+      return activeAccount()
+        && request.auth.token.admin == true
+        && request.auth.token.role == 'admin';
+    }
+
+    function isCoach() {
+      return activeAccount() && request.auth.token.role == 'coach';
+    }
+
+    function isSelf(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function validUser(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'firstName', 'lastName', 'email', 'phone',
+          'role', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'firstName', 'lastName', 'email', 'phone',
+          'role', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == uid
+        && data.firstName is string && data.firstName.size() > 0 && data.firstName.size() <= 80
+        && data.lastName is string && data.lastName.size() > 0 && data.lastName.size() <= 80
+        && data.email is string && data.email.size() <= 254
+        && data.email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$')
+        && data.phone is string && data.phone.matches('^\\+?[0-9][0-9 -]{5,23}$')
+        && data.role in ['player', 'coach', 'admin']
+        && data.status in ['active', 'suspended']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validSelfUserUpdate(uid) {
+      return validUser(request.resource.data, uid)
+        && request.resource.data.uid == resource.data.uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.status == resource.data.status
+        && request.resource.data.email == resource.data.email
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['firstName', 'lastName', 'phone', 'updatedAt']);
+    }
+
+    function teamExists(teamId) {
+      return exists(/databases/$(database)/documents/teams/$(teamId));
+    }
+
+    function isTeamOwner(teamId) {
+      return isCoach()
+        && teamExists(teamId)
+        && get(/databases/$(database)/documents/teams/$(teamId)).data.ownerCoachUid == request.auth.uid;
+    }
+
+    function isTeamCoach(teamId) {
+      return isTeamOwner(teamId)
+        || (isCoach()
+          && teamExists(teamId)
+          && exists(/databases/$(database)/documents/teams/$(teamId)/coaches/$(request.auth.uid)));
+    }
+
+    function isActivePlayer(uid) {
+      return exists(/databases/$(database)/documents/users/$(uid))
+        && get(/databases/$(database)/documents/users/$(uid)).data.role == 'player'
+        && get(/databases/$(database)/documents/users/$(uid)).data.status == 'active';
+    }
+
+    function isTeamMember(teamId) {
+      return activeAccount()
+        && teamExists(teamId)
+        && exists(/databases/$(database)/documents/teams/$(teamId)/members/$(request.auth.uid));
+    }
+
+    function canReadTeam(teamId) {
+      return isAdmin() || isTeamCoach(teamId) || isTeamMember(teamId);
+    }
+
+    function validTeam(data) {
+      return data.keys().hasAll([
+          'name', 'ownerCoachUid', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name', 'ownerCoachUid', 'visibility', 'createdAt', 'updatedAt'
+        ])
+        && data.name is string && data.name.size() > 0 && data.name.size() <= 80
+        && data.ownerCoachUid is string && data.ownerCoachUid.size() >= 20
+        && data.ownerCoachUid.size() <= 128
+        && data.visibility in ['private', 'members']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validTeamUpdate() {
+      return validTeam(request.resource.data)
+        && request.resource.data.ownerCoachUid == resource.data.ownerCoachUid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['name', 'visibility', 'updatedAt']);
+    }
+
+    function validCoachLink(data, uid) {
+      return data.keys().hasAll(['uid', 'addedAt'])
+        && data.keys().hasOnly(['uid', 'addedAt'])
+        && data.uid is string && data.uid == uid
+        && data.addedAt is timestamp;
+    }
+
+    function validMember(data, uid, teamId) {
+      return data.keys().hasAll([
+          'uid', 'teamId', 'teamName', 'fullName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'teamId', 'teamName', 'fullName', 'position', 'jerseyNumber',
+          'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == uid
+        && data.teamId is string && data.teamId == teamId
+        && data.teamName is string && data.teamName.size() > 0
+        && data.teamName.size() <= 80
+        && data.teamName == get(
+          /databases/$(database)/documents/teams/$(teamId)
+        ).data.name
+        && isActivePlayer(uid)
+        && data.fullName is string && data.fullName.size() > 0
+        && data.fullName.size() <= 100
+        && data.fullName == get(
+          /databases/$(database)/documents/users/$(uid)
+        ).data.firstName + ' ' + get(
+          /databases/$(database)/documents/users/$(uid)
+        ).data.lastName
+        && (!('position' in data)
+          || (data.position is string && data.position.size() <= 32))
+        && (!('jerseyNumber' in data)
+          || (data.jerseyNumber is int && data.jerseyNumber >= 0 && data.jerseyNumber <= 99))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validPlayerStat(data, uid, teamId, matchId) {
+      return data.keys().hasAll([
+          'uid', 'teamId', 'teamName', 'matchId', 'matchDate', 'rating',
+          'goals', 'assists', 'minutes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'teamId', 'teamName', 'matchId', 'matchDate', 'rating',
+          'goals', 'assists', 'minutes', 'createdAt', 'updatedAt'
+        ])
+        && data.uid is string && data.uid == uid
+        && data.teamId is string && data.teamId == teamId
+        && data.teamName is string && data.teamName.size() > 0
+        && data.teamName.size() <= 80
+        && data.matchId is string && data.matchId == matchId
+        && data.matchDate is timestamp
+        && data.rating is number && data.rating >= 0 && data.rating <= 10
+        && data.goals is int && data.goals >= 0 && data.goals <= 99
+        && data.assists is int && data.assists >= 0 && data.assists <= 99
+        && data.minutes is int && data.minutes >= 0 && data.minutes <= 180
+        && data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    function validLineupPlayer(data, uid) {
+      return data.keys().hasAll(['uid', 'position', 'starter', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'position', 'starter', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == uid
+        && data.position is string && data.position.size() > 0 && data.position.size() <= 24
+        && data.starter is bool
+        && data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    function validProspect(data) {
+      return data.keys().hasAll([
+          'fullName', 'age', 'position', 'rating', 'watchlisted',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'fullName', 'age', 'position', 'rating', 'watchlisted',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.fullName is string && data.fullName.size() > 0
+        && data.fullName.size() <= 100
+        && data.age is int && data.age >= 12 && data.age <= 60
+        && data.position is string && data.position.size() > 0
+        && data.position.size() <= 32
+        && data.rating is number && data.rating >= 0 && data.rating <= 10
+        && data.watchlisted is bool
+        && data.notes is string && data.notes.size() <= 1000
+        && data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    function isRosterPlayer(teamId, uid) {
+      return exists(/databases/$(database)/documents/teams/$(teamId)/members/$(uid))
+        && isActivePlayer(uid);
+    }
+
+    function validCoachNote(data, uid) {
+      return data.keys().hasAll(['createdByUid', 'title', 'body', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['createdByUid', 'title', 'body', 'createdAt', 'updatedAt'])
+        && data.createdByUid is string && data.createdByUid == uid
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 100
+        && data.body is string && data.body.size() <= 4000
+        && data.createdAt is timestamp && data.updatedAt is timestamp;
+    }
+
+    function validReport(data) {
+      return data.keys().hasAll([
+          'reporterUid', 'targetType', 'targetId', 'description',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'reporterUid', 'targetType', 'targetId', 'description',
+          'status', 'createdAt', 'updatedAt'
+        ])
+        && data.reporterUid is string && data.reporterUid.size() <= 128
+        && data.targetType in ['user', 'team', 'match']
+        && data.targetId is string && data.targetId.size() > 0
+        && data.targetId.size() <= 128
+        && data.description is string && data.description.size() > 0
+        && data.description.size() <= 2000
+        && data.status in ['open', 'reviewed', 'resolved', 'rejected']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function validMatch(data, teamId) {
+      return data.keys().hasAll([
+          'teamId', 'opponent', 'kickoffAt', 'status', 'goalsFor',
+          'goalsAgainst', 'formation', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'teamId', 'opponent', 'kickoffAt', 'status', 'goalsFor',
+          'goalsAgainst', 'formation', 'createdAt', 'updatedAt'
+        ])
+        && data.teamId is string && data.teamId == teamId
+        && data.opponent is string && data.opponent.size() > 0 && data.opponent.size() <= 80
+        && data.kickoffAt is timestamp
+        && data.status in ['scheduled', 'completed', 'cancelled']
+        && data.formation in ['4-3-3', '4-4-2', '3-5-2']
+        && data.goalsFor is int && data.goalsFor >= 0 && data.goalsFor <= 99
+        && data.goalsAgainst is int && data.goalsAgainst >= 0 && data.goalsAgainst <= 99
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{uid} {
+      // User profiles contain email and phone: they are private to the owner.
+      allow get: if isSelf(uid);
+      allow list: if false;
+
+      allow create: if isSelf(uid)
+        && validUser(request.resource.data, uid)
+        && request.resource.data.role == 'player'
+        && request.resource.data.status == 'active'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isSelf(uid) && validSelfUserUpdate(uid);
+      // Role/status changes and deletion happen through trusted backend operations.
+      allow delete: if false;
+    }
+
+    match /teams/{teamId} {
+      allow get, list: if canReadTeam(teamId);
+      allow create: if isCoach()
+        && validTeam(request.resource.data)
+        && request.resource.data.ownerCoachUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isTeamCoach(teamId) && validTeamUpdate();
+      allow delete: if isAdmin();
+
+      match /coaches/{uid} {
+        allow get, list: if isAdmin() || isTeamCoach(teamId);
+        allow create: if (isAdmin() || isTeamOwner(teamId))
+          && validCoachLink(request.resource.data, uid)
+          && request.resource.data.addedAt == request.time;
+        allow update: if (isAdmin() || isTeamOwner(teamId))
+          && validCoachLink(request.resource.data, uid)
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.addedAt == resource.data.addedAt;
+        allow delete: if isAdmin() || isTeamOwner(teamId);
+      }
+
+      match /members/{uid} {
+        allow get: if isAdmin() || isTeamCoach(teamId) || (isSelf(uid) && isTeamMember(teamId));
+        allow list: if isAdmin() || isTeamCoach(teamId);
+        allow create: if (isAdmin() || (isTeamCoach(teamId) && isActivePlayer(uid)))
+          && validMember(request.resource.data, uid, teamId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if (isAdmin() || (isTeamCoach(teamId) && isActivePlayer(uid)))
+          && validMember(request.resource.data, uid, teamId)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isAdmin() || isTeamCoach(teamId);
+      }
+
+      match /matches/{matchId} {
+        allow read: if canReadTeam(teamId);
+        allow create: if isTeamCoach(teamId)
+          && validMatch(request.resource.data, teamId)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isTeamCoach(teamId)
+          && validMatch(request.resource.data, teamId)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isTeamCoach(teamId);
+
+        match /playerStats/{uid} {
+          allow get: if isAdmin() || isTeamCoach(teamId)
+            || (isSelf(uid) && isTeamMember(teamId));
+          allow list: if isAdmin() || isTeamCoach(teamId)
+            || (activeAccount() && resource.data.uid == request.auth.uid
+              && isTeamMember(teamId));
+          allow create: if isTeamCoach(teamId)
+            && isRosterPlayer(teamId, uid)
+            && validPlayerStat(request.resource.data, uid, teamId, matchId)
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.updatedAt == request.time;
+          allow update: if isTeamCoach(teamId)
+            && isRosterPlayer(teamId, uid)
+            && validPlayerStat(request.resource.data, uid, teamId, matchId)
+            && request.resource.data.uid == resource.data.uid
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time;
+          allow delete: if isTeamCoach(teamId);
+        }
+
+        match /lineupPlayers/{uid} {
+          allow get: if isAdmin() || isTeamCoach(teamId)
+            || (isSelf(uid) && isTeamMember(teamId));
+          allow list: if isAdmin() || isTeamCoach(teamId);
+          allow create: if isTeamCoach(teamId)
+            && isRosterPlayer(teamId, uid)
+            && validLineupPlayer(request.resource.data, uid)
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.updatedAt == request.time;
+          allow update: if isTeamCoach(teamId)
+            && isRosterPlayer(teamId, uid)
+            && validLineupPlayer(request.resource.data, uid)
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time;
+          allow delete: if isTeamCoach(teamId);
+        }
+
+        match /coachNotes/{noteId} {
+          allow get, list: if isAdmin() || isTeamCoach(teamId);
+          allow create: if isTeamCoach(teamId)
+            && validCoachNote(request.resource.data, request.auth.uid)
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.updatedAt == request.time;
+          allow update: if isTeamCoach(teamId)
+            && validCoachNote(request.resource.data, resource.data.createdByUid)
+            && request.resource.data.createdByUid == resource.data.createdByUid
+            && request.resource.data.createdAt == resource.data.createdAt
+            && request.resource.data.updatedAt == request.time;
+          allow delete: if isTeamCoach(teamId);
+        }
+      }
+
+      match /scouting/{prospectId} {
+        allow get, list: if isAdmin() || isTeamCoach(teamId);
+        allow create: if isTeamCoach(teamId)
+          && validProspect(request.resource.data)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.updatedAt == request.time;
+        allow update: if isTeamCoach(teamId)
+          && validProspect(request.resource.data)
+          && request.resource.data.createdAt == resource.data.createdAt
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isTeamCoach(teamId);
+      }
+    }
+
+    match /reports/{reportId} {
+      allow create: if activeAccount()
+        && validReport(request.resource.data)
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.status == 'open'
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow get, list: if isAdmin();
+      allow update: if isAdmin()
+        && validReport(request.resource.data)
+        && request.resource.data.reporterUid == resource.data.reporterUid
+        && request.resource.data.targetType == resource.data.targetType
+        && request.resource.data.targetId == resource.data.targetId
+        && request.resource.data.description == resource.data.description
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'updatedAt'])
+        && (
+          (resource.data.status == 'open'
+            && request.resource.data.status in ['reviewed', 'resolved', 'rejected'])
+          || (resource.data.status == 'reviewed'
+            && request.resource.data.status in ['resolved', 'rejected'])
+        );
+      allow delete: if isAdmin();
+    }
+
+    match /auditLogs/{entryId} {
+      allow read: if isAdmin();
+      // Only Cloud Functions using the Admin SDK write audit records.
+      allow write: if false;
+    }
+  }
+}
