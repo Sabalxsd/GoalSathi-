@@ -1,239 +1,93 @@
 # Goal Sathi
 
-Flutter mobile app for Goal Sathi — a football companion experience with Firebase-backed authentication. Users can sign up, sign in (email or phone), reset passwords, and land on a personalized dashboard after login.
+Goal Sathi is a Flutter football app backed by Firebase Authentication, Cloud Firestore, and callable Cloud Functions. One email/password sign-in flow routes active users to a player, coach, or administrator dashboard according to their server-managed profile.
 
-**Package:** `goalsathi`  
-**Version:** `1.0.0+1`  
-**Platforms:** Android, iOS  
-**Application ID:** `com.goalsathi.goalsathi`  
-**Firebase project:** `goal-sathi`
+## Current capabilities
 
----
+- Email/password signup, login, and password reset.
+- New accounts receive the player role by default.
+- Auth state restoration and profile validation before dashboard routing.
+- Player dashboard with personal match ratings, goals, assists, minutes, and average rating when coaches have recorded match data.
+- Coach dashboard for owner-managed teams, roster management, match schedules/results, formations, player ratings, and scouting watchlists.
+- Admin overview and user search, role assignment, and account suspension/reactivation through callable backend operations.
+- Firestore rules that scope access by UID, active account, role claims, team ownership, and team membership.
+- Goal Sathi dark-green and coral visual style. The HTML mockup is a design reference; it is not loaded by the Flutter app.
 
-## Features
+See [docs/project-guide.md](docs/project-guide.md) for architecture, data schema, Firebase setup, deployment, and known limitations. See [docs/firestore-security-model.md](docs/firestore-security-model.md) for the Firestore access model.
 
-| Feature | Status | Description |
-| --- | --- | --- |
-| Email / password sign-up | Done | Creates Firebase Auth user + Firestore profile |
-| Sign-in with email or phone | Done | Phone looks up email via Firestore, then signs in |
-| Password reset | Done | Sends reset email (phone → email lookup supported) |
-| Auth state routing | Done | `AuthWrapper` shows dashboard or sign-in |
-| Dashboard | Done | Shows user name, email, phone; sign-out |
-| Light / dark auth UI | Done | Toggle on the auth screen |
-| Profile / cards | Placeholder | Empty stubs under `lib/view/profile/` |
+## Stack
 
----
+- Flutter / Dart
+- Material 3 widgets via `material_ui`
+- Provider `ChangeNotifier` with MVVM
+- Firebase Authentication
+- Cloud Firestore
+- Firebase Callable Cloud Functions
+- Firebase project: `goal-sathi`
+- Firestore database: Standard edition, `(default)`
 
-## Tech stack
+## Run locally
 
-| Layer | Choice |
-| --- | --- |
-| UI | Flutter (Material 3), `material_ui` |
-| State management | Provider (`ChangeNotifier`) |
-| Auth | Firebase Authentication |
-| Database | Cloud Firestore (`users` collection) |
-| Architecture | MVVM |
-| Language | Dart SDK `^3.13.4` |
+Prerequisites: Flutter SDK compatible with the Dart constraint in [pubspec.yaml](pubspec.yaml), Android Studio or Xcode, and access to Firebase project `goal-sathi`.
 
-### Main dependencies
-
-- `firebase_core`, `firebase_auth`, `cloud_firestore`
-- `provider`
-- `cupertino_icons`, `material_ui`
-- Dev: `flutter_lints`, `flutter_test`
-
----
-
-## Architecture (MVVM)
-
-```
-┌─────────────────┐     ┌──────────────────┐     ┌──────────────────┐
-│     View        │────▶│    ViewModel     │────▶│   Repository     │
-│  (Widgets / UI) │◀────│ AuthViewModel    │◀────│ AuthRepository   │
-└─────────────────┘     └──────────────────┘     └────────┬─────────┘
-                                                          │
-                                                          ▼
-                                                 Firebase Auth +
-                                                 Cloud Firestore
-```
-
-- **View** — UI only; calls ViewModel methods and reacts to state.
-- **ViewModel** — loading / error / success messages; exposes auth actions.
-- **Repository** — Firebase Auth + Firestore; maps errors to user-friendly text.
-- **Model** — `UserModel` for profile data stored in Firestore.
-
-Auth session is observed via `authStateChanges`. When a user is present, the profile is loaded from Firestore; when absent, the app shows the sign-in flow.
-
----
-
-## Project structure
-
-```
-GoalSathi-rijwan-development/
-├── lib/
-│   ├── main.dart                 # Firebase init, Provider, AuthWrapper
-│   ├── firebase_options.dart     # FlutterFire platform config
-│   ├── model/
-│   │   └── user_model.dart       # User profile model (Firestore map)
-│   ├── repository/
-│   │   └── auth_repository.dart  # Firebase Auth + Firestore users API
-│   ├── viewmodel/
-│   │   └── auth_viewmodel.dart   # Auth UI state & actions
-│   ├── view/
-│   │   ├── authentication/
-│   │   │   └── widgets/
-│   │   │       ├── sign_up.dart      # Sign-in / sign-up / forgot UI
-│   │   │       └── login_screen.dart # Stub
-│   │   ├── dashboard/
-│   │   │   └── dashboard_screen.dart
-│   │   └── profile/                  # Placeholders
-│   └── constants/                    # Placeholders (colors, images)
-├── assets/images/
-│   └── goal_sathi_logo.png
-├── android/                      # Android host (Google Services plugin)
-├── ios/                          # iOS host
-├── pubspec.yaml
-└── analysis_options.yaml
-```
-
----
-
-## Getting started
-
-### Prerequisites
-
-- Flutter SDK compatible with Dart `^3.13.4`
-- Android Studio / Xcode for device or emulator builds
-- Firebase project access for `goal-sathi`
-- `google-services.json` (Android) and `GoogleService-Info.plist` (iOS) already wired via FlutterFire
-
-### Install & run
-
-```bash
-# From project root
+```sh
 flutter pub get
 flutter run
 ```
 
-### Useful commands
+Useful checks:
 
-```bash
+```sh
 flutter analyze
 flutter test
-flutter build apk
-flutter build ios
 ```
-
----
 
 ## Firebase setup
 
-Configured via FlutterFire (`lib/firebase_options.dart`).
+Firebase client options are in [lib/firebase_options.dart](lib/firebase_options.dart); Android also uses [android/app/google-services.json](android/app/google-services.json).
 
-| Platform | Support |
-| --- | --- |
-| Android | Configured |
-| iOS | Configured (`iosBundleId`: `com.goalsathi.goalsathi`) |
-| Web / macOS / Windows / Linux | Not configured |
+Before testing role-based flows in a Firebase environment:
 
-Android uses the Google Services Gradle plugin (`com.google.gms.google-services`).
+1. Enable Email/Password in Firebase Authentication.
+2. Confirm the `goal-sathi` project has Firestore `(default)`.
+3. Install the Cloud Functions dependencies: `npm --prefix functions install`.
+4. Deploy Firestore rules and callable functions:
+   ```sh
+   npx -y firebase-tools@latest deploy --only firestore:rules,functions --project goal-sathi
+   ```
+5. Migrate existing profile documents to include a valid `role`, `status`, and Firestore timestamp fields.
+6. Bootstrap the first admin using a trusted Admin SDK environment. The Flutter app cannot grant admin access.
 
-### Firestore data model — `users`
+Deploying rules/functions and provisioning the first admin are Firebase project operations. They are not performed by `flutter run`. See the project guide for the required claims and profile fields.
 
-Documents are keyed by Firebase Auth UID.
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| `uid` | `string` | Same as document ID |
-| `firstName` | `string` | |
-| `lastName` | `string` | |
-| `email` | `string` | Used for Auth |
-| `phone` | `string` | Used for phone → email lookup |
-| `createdAt` | `string` (ISO-8601) | Set on sign-up |
-
-Phone-based sign-in and password reset query:
+## Project layout
 
 ```text
-users where phone == <input> limit 1 → read email → Firebase Auth
+lib/
+  main.dart                         Firebase initialization and role router
+  model/                            User, team, match, and admin summary models
+  repository/                       Firebase Auth, Firestore, and Functions access
+  viewmodel/                        Provider ChangeNotifiers and screen state
+  view/authentication/widgets/      Shared login, signup, and reset-password UI
+  view/dashboard/                   Player, coach, admin, and shared dashboard UI
+functions/
+  index.js                          Trusted callable backend operations
+  package.json
+firestore.rules                     Firestore authorization and schema checks
+docs/
+  project-guide.md                  Architecture and operational instructions
+  firestore-security-model.md       Access patterns and security model
 ```
 
-Ensure Firestore security rules allow authenticated users to read/write their own `users/{uid}` document, and that phone lookup queries are permitted for your chosen auth flow.
+## Status and limits
 
----
-
-## Authentication flows
-
-### Sign up
-
-1. User enters first name, last name, email, phone, password (min 6 chars).
-2. `AuthViewModel.signUp` → `AuthRepository.signUp`.
-3. Firebase Auth account created; display name set to full name.
-4. Profile written to `users/{uid}`.
-5. App navigates to the dashboard.
-
-### Sign in
-
-1. User enters **email or phone** + password.
-2. If the identifier has no `@`, repository finds email by phone in Firestore.
-3. `signInWithEmailAndPassword`, then load Firestore profile.
-4. `AuthWrapper` / navigation shows the dashboard.
-
-### Forgot password
-
-1. User enters email or phone.
-2. Resolve to email if needed; call `sendPasswordResetEmail`.
-3. UI shows a generic success message (does not confirm whether the account exists).
-
-### Sign out
-
-Dashboard logout calls `AuthViewModel.signOut`, clears local user state, and returns to sign-in.
-
----
-
-## UI & branding
-
-Auth and dashboard use a football-inspired dark theme with optional light mode on the auth screen.
-
-| Token | Hex | Usage |
-| --- | --- | --- |
-| Cream | `#F6F0E1` | Light bg / dark text |
-| Deep | `#06130B` | Dark background |
-| Forest | `#1F5C3B` | Primary / cards |
-| Forest 2 | `#2F7D52` | Accent |
-| Coral | `#FF6B5E` | Focus / highlights |
-
-App seed color in `ThemeData`: `#1F5C3B` (dark Material 3 scheme).
-
-Logo asset: `assets/images/goal_sathi_logo.png`
-
----
-
-## Key entry points
-
-| File | Role |
-| --- | --- |
-| [`lib/main.dart`](lib/main.dart) | App bootstrap, providers, `AuthWrapper` |
-| [`lib/view/authentication/widgets/sign_up.dart`](lib/view/authentication/widgets/sign_up.dart) | Auth UI (sign-in / sign-up / forgot) |
-| [`lib/view/dashboard/dashboard_screen.dart`](lib/view/dashboard/dashboard_screen.dart) | Post-login home |
-| [`lib/viewmodel/auth_viewmodel.dart`](lib/viewmodel/auth_viewmodel.dart) | Auth state for UI |
-| [`lib/repository/auth_repository.dart`](lib/repository/auth_repository.dart) | Firebase / Firestore integration |
-| [`lib/model/user_model.dart`](lib/model/user_model.dart) | User profile model |
-
----
-
-## Current limitations / next steps
-
-- Profile and card screens are empty placeholders.
-- `constants/` color and image helpers are stubs (colors are hardcoded in widgets today).
-- `login_screen.dart` is a stub; real auth UI lives in `sign_up.dart` (`SignInPage`).
-- Web and desktop Firebase options are not configured.
-- Release Android signing still uses the debug keystore (see `android/app/build.gradle.kts`).
-- Matches / tactics content on the dashboard is placeholder copy only.
-
-Suggested follow-ups: flesh out profile, add goal/match features, move shared colors into `constants/`, tighten Firestore rules, and configure release signing.
-
----
+- Admin user list/search currently returns at most the first 100 records. The dashboard filters that returned page locally.
+- The admin dashboard has user role/status operations and overview counts. Team moderation and reported-content review screens are not connected yet.
+- Coach team queries currently list teams owned by the signed-in coach. The rules and backend also recognize coach associations, but associated-team discovery is not wired into the list query.
+- Player match statistics appear only after a coach records them. Profile picture upload, player profile editing, notifications, and privacy-setting controls are not implemented.
+- Existing widget tests are a smoke test; they do not exercise Firebase Authentication, Firestore rules, or callable functions end to end.
+- Web, desktop, and release signing are not configured.
 
 ## License
 
-Private project (`publish_to: 'none'` in `pubspec.yaml`). Not published on pub.dev.
+Private app (`publish_to: 'none'`).
