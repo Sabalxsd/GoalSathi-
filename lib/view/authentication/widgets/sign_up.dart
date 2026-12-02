@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../viewmodel/auth_viewmodel.dart';
-import '../../dashboard/dashboard_screen.dart';
 
 /// Mobile Goal Sathi authentication page connected to Firebase via AuthViewModel (MVVM Architecture).
 class SignInPage extends StatefulWidget {
@@ -97,14 +96,7 @@ class _SignInPageState extends State<SignInPage> {
     return null;
   }
 
-  String? _identifierValidator(String? value) {
-    final v = value?.trim() ?? '';
-    if (v.isEmpty) return 'Enter your email or phone number';
-    final emailOk = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]{2,}$').hasMatch(v);
-    final phoneOk = RegExp(r'^\+?\d[\d\s-]{5,16}$').hasMatch(v);
-    if (!emailOk && !phoneOk) return 'Enter a valid email or phone number';
-    return null;
-  }
+  String? _identifierValidator(String? value) => _emailValidator(value);
 
   String? _passwordValidator(String? value) {
     if ((value ?? '').length < 6) return 'Password must be at least 6 characters';
@@ -174,10 +166,8 @@ class _SignInPageState extends State<SignInPage> {
 
     if (!mounted) return;
 
-    if (success && _view != _AuthView.forgot) {
-      Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (_) => const DashboardScreen()),
-      );
+    if (success && _view == _AuthView.forgot) {
+      _switchView(_AuthView.signIn);
     }
   }
 
@@ -333,7 +323,7 @@ class _SignInPageState extends State<SignInPage> {
             isSignup
                 ? 'Start analysing teams, matches and tactics with Goal Sathi.'
                 : isForgot
-                ? 'Enter your email or phone number to receive reset instructions.'
+                ? 'Enter your email address to receive reset instructions.'
                 : 'Sign in to open your match reports and tactic boards.',
             style: TextStyle(color: _muted, fontSize: 14, height: 1.45),
           ),
@@ -385,8 +375,8 @@ class _SignInPageState extends State<SignInPage> {
           ] else ...[
             _textField(
               controller: _identifier,
-              label: 'Email or phone number',
-              hint: 'you@example.com or 98XXXXXXXX',
+              label: 'Email address',
+              hint: 'you@example.com',
               keyboardType: TextInputType.emailAddress,
               validator: _identifierValidator,
             ),
