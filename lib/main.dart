@@ -3,8 +3,14 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
+import 'model/user_model.dart';
 import 'view/authentication/widgets/sign_up.dart';
-import 'view/dashboard/dashboard_screen.dart';
+import 'view/dashboard/admin_dashboard_screen.dart';
+import 'view/dashboard/coach_dashboard_screen.dart';
+import 'view/dashboard/player_dashboard_screen.dart';
+import 'viewmodel/admin_dashboard_viewmodel.dart';
+import 'viewmodel/coach_dashboard_viewmodel.dart';
+import 'viewmodel/player_dashboard_viewmodel.dart';
 import 'viewmodel/auth_viewmodel.dart';
 
 void main() async {
@@ -23,6 +29,9 @@ class MyApp extends StatelessWidget {
     return MultiProvider(
       providers: [
         ChangeNotifierProvider(create: (_) => AuthViewModel()),
+        ChangeNotifierProvider(create: (_) => AdminDashboardViewModel()),
+        ChangeNotifierProvider(create: (_) => CoachDashboardViewModel()),
+        ChangeNotifierProvider(create: (_) => PlayerDashboardViewModel()),
       ],
       child: MaterialApp(
         title: 'Goal Sathi',
@@ -45,12 +54,80 @@ class AuthWrapper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final authViewModel = context.watch<AuthViewModel>();
+    final auth = context.watch<AuthViewModel>();
 
-    if (authViewModel.isAuthenticated) {
-      return const DashboardScreen();
-    } else {
-      return const SignInPage();
+    switch (auth.phase) {
+      case AuthPhase.checking:
+      case AuthPhase.loadingProfile:
+        return const _AuthLoadingScreen();
+      case AuthPhase.signedOut:
+        return const SignInPage();
+      case AuthPhase.authorized:
+        switch (auth.currentUser!.role) {
+          case UserRole.player:
+            return const PlayerDashboardScreen();
+          case UserRole.coach:
+            return const CoachDashboardScreen();
+          case UserRole.admin:
+            return const AdminDashboardScreen();
+        }
+      case AuthPhase.profileUnavailable:
+      case AuthPhase.accountSuspended:
+      case AuthPhase.error:
+        return _AccessIssueScreen(
+          message: auth.errorMessage ?? 'Could not verify your account.',
+          canRetry: auth.phase == AuthPhase.error,
+        );
     }
+  }
+}
+
+class _AuthLoadingScreen extends StatelessWidget {
+  const _AuthLoadingScreen();
+
+  @override
+  Widget build(BuildContext context) => const Scaffold(
+        backgroundColor: Color(0xFF06130B),
+        body: Center(child: CircularProgressIndicator(color: Color(0xFFFF6B5E))),
+      );
+}
+
+class _AccessIssueScreen extends StatelessWidget {
+  const _AccessIssueScreen({required this.message, required this.canRetry});
+
+  final String message;
+  final bool canRetry;
+
+  @override
+  Widget build(BuildContext context) {
+    final auth = context.watch<AuthViewModel>();
+    return Scaffold(
+      backgroundColor: const Color(0xFF06130B),
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_outline, color: Color(0xFFFF6B5E), size: 48),
+                const SizedBox(height: 16),
+                Text(message, textAlign: TextAlign.center),
+                const SizedBox(height: 20),
+                if (canRetry)
+                  OutlinedButton(
+                    onPressed: auth.retryProfileLoad,
+                    child: const Text('Retry'),
+                  ),
+                TextButton(
+                  onPressed: auth.signOut,
+                  child: const Text('Return to login'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }
