@@ -1,186 +1,119 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+
 import '../model/user_model.dart';
 
 class AuthRepository {
+  AuthRepository({FirebaseAuth? auth, FirebaseFirestore? firestore})
+      : _auth = auth ?? FirebaseAuth.instance,
+        _firestore = firestore ?? FirebaseFirestore.instance;
+
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
 
-  AuthRepository({
-    FirebaseAuth? auth,
-    FirebaseFirestore? firestore,
-  })  : _auth = auth ?? FirebaseAuth.instance,
-        _firestore = firestore ?? FirebaseFirestore.instance;
-
-  // Stream of authentication state changes
   Stream<User?> get authStateChanges => _auth.authStateChanges();
-
-  // Get current logged-in Firebase user
   User? get currentFirebaseUser => _auth.currentUser;
 
-  /// Sign up user with Email & Password, and store user metadata in Firestore
-  Future<UserModel> signUp({
+  Future<void> signUp({
     required String firstName,
     required String lastName,
     required String email,
     required String phone,
     required String password,
   }) async {
+    UserCredential? credential;
     try {
-      // 1. Create Firebase Auth User
-      final UserCredential userCredential = await _auth.createUserWithEmailAndPassword(
+      credential = await _auth.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
-
-      final User? firebaseUser = userCredential.user;
-      if (firebaseUser == null) {
-        throw Exception('User creation failed. Please try again.');
+      final user = credential.user;
+      if (user == null) throw StateError('Firebase did not return a user.');
+      await user.updateDisplayName('$firstName $lastName'.trim());
+      await _firestore.collection('users').doc(user.uid).set({
+        'uid': user.uid,
+        'firstName': firstName.trim(),
+        'lastName': lastName.trim(),
+        'email': email.trim(),
+        'phone': phone.trim(),
+        'role': UserRole.player.name,
+        'status': AccountStatus.active.name,
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (_) {
+      // Avoid leaving an authenticated account with no role-bearing profile.
+      if (credential?.user != null) {
+        await credential!.user!.delete().catchError((_) {});
       }
-
-      // Update Firebase Auth Display Name
-      await firebaseUser.updateDisplayName('$firstName $lastName'.trim());
-
-      // 2. Create User Model
-      final userModel = UserModel(
-        uid: firebaseUser.uid,
-        firstName: firstName.trim(),
-        lastName: lastName.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        createdAt: DateTime.now(),
-      );
-
-      // 3. Save User metadata to Cloud Firestore under 'users' collection
-      await _firestore
-          .collection('users')
-          .doc(firebaseUser.uid)
-          .set(userModel.toMap());
-
-      return userModel;
-    } on FirebaseAuthException catch (e) {
-      throw _handleAuthException(e);
-    } catch (e) {
-      throw Exception(e.toString());
+      rethrow;
     }
   }
 
-  /// Sign in user with Email or Phone Number & Password
-  Future<UserModel> signIn({
+  Future<void> signIn({
     required String identifier,
     required String password,
   }) async {
-    try {
-      String emailToUse = identifier.trim();
+    await _auth.signInWithEmailAndPassword(
+      email: identifier.trim(),
+      password: password,
+    );
+  }
 
-      // If user provided a phone number instead of an email address
-      if (!emailToUse.contains('@')) {
-        emailToUse = await _findEmailByPhone(emailToUse);
-      }
+  Future<void> sendPasswordResetEmail(String email) {
+    return _auth.sendPasswordResetEmail(email: email.trim());
+  }
 
-      final UserCredential userCredential = await _auth.signInWithEmailAndPassword(
-        email: emailToUse,
-        password: password,
+  Future<UserModel> getUserProfile(String uid) async {
+    final doc = await _firestore.collection('users').doc(uid).get(
+      const GetOptions(source: Source.server),
+    );
+    final data = doc.data();
+    if (!doc.exists || data == null) {
+      throw const ProfileUnavailableException(
+        'Your account profile is missing. Contact support to restore access.',
       );
-
-      final User? firebaseUser = userCredential.user;
-      if (firebaseUser == null) {
-        throw Exception('Sign in failed. User not found.');
-      }
-
-      // Fetch user profile from Firestore
-      final userModel = await getUserProfile(firebaseUser.uid);
-      return userModel ??
-          UserModel(
-            uid: firebaseUser.uid,
-            firstName: firebaseUser.displayName ?? 'User',
-            lastName: '',
-            email: firebaseUser.email ?? '',
-            phone: '',
+    }
+    try {
+      final profile = UserModel.fromMap(data, doc.id);
+      if (profile.role != UserRole.player) {
+        final token = await _auth.currentUser?.getIdTokenResult();
+        final claims = token?.claims;
+        final claimMatchesRole = claims?['role'] == profile.role.name;
+        final adminClaimMatches = profile.role != UserRole.admin
+            || claims?['admin'] == true;
+        if (!claimMatchesRole || !adminClaimMatches) {
+          throw const ProfileUnavailableException(
+            'Your role has not been authorized by the platform. Contact support.',
           );
-    } on FirebaseAuthException catch (e) {
-      throw _handleAuthException(e);
-    } catch (e) {
-      throw Exception(e.toString());
-    }
-  }
-
-  /// Send Password Reset Email
-  Future<void> sendPasswordResetEmail(String identifier) async {
-    try {
-      String emailToUse = identifier.trim();
-
-      if (!emailToUse.contains('@')) {
-        emailToUse = await _findEmailByPhone(emailToUse);
+        }
       }
-
-      await _auth.sendPasswordResetEmail(email: emailToUse);
-    } on FirebaseAuthException catch (e) {
-      throw _handleAuthException(e);
-    } catch (e) {
-      throw Exception(e.toString());
-    }
-  }
-
-  /// Sign out current user
-  Future<void> signOut() async {
-    await _auth.signOut();
-  }
-
-  /// Fetch user profile from Cloud Firestore by UID
-  Future<UserModel?> getUserProfile(String uid) async {
-    try {
-      final doc = await _firestore.collection('users').doc(uid).get();
-      if (doc.exists && doc.data() != null) {
-        return UserModel.fromMap(doc.data()!, doc.id);
+      if (profile.status != AccountStatus.active) {
+        throw const AccountSuspendedException(
+          'This account is suspended. Contact support for help.',
+        );
       }
-      return null;
-    } catch (e) {
-      return null;
+      return profile;
+    } on FormatException {
+      throw const ProfileUnavailableException(
+        'Your account profile is incomplete or invalid. Contact support.',
+      );
     }
   }
 
-  /// Helper to lookup account email by phone number from Firestore
-  Future<String> _findEmailByPhone(String phone) async {
-    final querySnapshot = await _firestore
-        .collection('users')
-        .where('phone', isEqualTo: phone.trim())
-        .limit(1)
-        .get();
+  Future<void> signOut() => _auth.signOut();
+}
 
-    if (querySnapshot.docs.isEmpty) {
-      throw Exception('No account found matching phone number "$phone".');
-    }
+class ProfileUnavailableException implements Exception {
+  const ProfileUnavailableException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
 
-    final data = querySnapshot.docs.first.data();
-    final email = data['email'] as String?;
-    if (email == null || email.isEmpty) {
-      throw Exception('No email associated with this account.');
-    }
-    return email;
-  }
-
-  /// Map Firebase Auth exceptions to user-friendly messages
-  String _handleAuthException(FirebaseAuthException e) {
-    switch (e.code) {
-      case 'user-not-found':
-        return 'No user found with this email or phone number.';
-      case 'wrong-password':
-        return 'Incorrect password. Please try again.';
-      case 'email-already-in-use':
-        return 'An account already exists for this email address.';
-      case 'invalid-email':
-        return 'The email address provided is invalid.';
-      case 'weak-password':
-        return 'The password provided is too weak.';
-      case 'user-disabled':
-        return 'This user account has been disabled.';
-      case 'too-many-requests':
-        return 'Too many failed login attempts. Please try again later.';
-      case 'network-request-failed':
-        return 'Network connection failed. Please check your internet connection.';
-      default:
-        return e.message ?? 'Authentication error occurred. Please try again.';
-    }
-  }
+class AccountSuspendedException implements Exception {
+  const AccountSuspendedException(this.message);
+  final String message;
+  @override
+  String toString() => message;
 }

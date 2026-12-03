@@ -1,64 +1,77 @@
-class UserModel {
-  final String uid;
-  final String firstName;
-  final String lastName;
-  final String email;
-  final String phone;
-  final DateTime? createdAt;
+import 'package:cloud_firestore/cloud_firestore.dart';
 
-  UserModel({
+enum UserRole {
+  player,
+  coach,
+  admin;
+
+  static UserRole parse(Object? value) {
+    return UserRole.values.firstWhere(
+      (role) => role.name == value,
+      orElse: () => throw FormatException('Unknown user role: $value'),
+    );
+  }
+}
+
+enum AccountStatus {
+  active,
+  suspended;
+
+  static AccountStatus parse(Object? value) {
+    return AccountStatus.values.firstWhere(
+      (status) => status.name == value,
+      orElse: () => throw FormatException('Unknown account status: $value'),
+    );
+  }
+}
+
+class UserModel {
+  const UserModel({
     required this.uid,
     required this.firstName,
     required this.lastName,
     required this.email,
     required this.phone,
+    required this.role,
+    required this.status,
     this.createdAt,
+    this.updatedAt,
   });
+
+  final String uid;
+  final String firstName;
+  final String lastName;
+  final String email;
+  final String phone;
+  final UserRole role;
+  final AccountStatus status;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
 
   String get fullName => '$firstName $lastName'.trim();
 
-  // Convert UserModel instance to Map for Firestore storage
-  Map<String, dynamic> toMap() {
-    return {
-      'uid': uid,
-      'firstName': firstName,
-      'lastName': lastName,
-      'email': email,
-      'phone': phone,
-      'createdAt': createdAt?.toIso8601String() ?? DateTime.now().toIso8601String(),
-    };
-  }
-
-  // Create UserModel instance from Firestore document map
   factory UserModel.fromMap(Map<String, dynamic> map, String docId) {
+    final uid = map['uid'];
+    if (uid != docId) {
+      throw const FormatException('Profile UID does not match its document ID.');
+    }
     return UserModel(
       uid: docId,
       firstName: map['firstName'] as String? ?? '',
       lastName: map['lastName'] as String? ?? '',
       email: map['email'] as String? ?? '',
       phone: map['phone'] as String? ?? '',
-      createdAt: map['createdAt'] != null
-          ? DateTime.tryParse(map['createdAt'].toString())
-          : null,
+      role: UserRole.parse(map['role']),
+      status: AccountStatus.parse(map['status']),
+      createdAt: _date(map['createdAt']),
+      updatedAt: _date(map['updatedAt']),
     );
   }
 
-  // Copy with for immutability updates
-  UserModel copyWith({
-    String? uid,
-    String? firstName,
-    String? lastName,
-    String? email,
-    String? phone,
-    DateTime? createdAt,
-  }) {
-    return UserModel(
-      uid: uid ?? this.uid,
-      firstName: firstName ?? this.firstName,
-      lastName: lastName ?? this.lastName,
-      email: email ?? this.email,
-      phone: phone ?? this.phone,
-      createdAt: createdAt ?? this.createdAt,
-    );
+  static DateTime? _date(Object? value) {
+    if (value is Timestamp) return value.toDate();
+    if (value is DateTime) return value;
+    if (value is String) return DateTime.tryParse(value);
+    return null;
   }
 }
