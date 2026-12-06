@@ -1,40 +1,79 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+
 import '../model/user_model.dart';
 import '../repository/auth_repository.dart';
 
-class AuthViewModel extends ChangeNotifier {
-  final AuthRepository _authRepository;
+enum AuthPhase {
+  checking,
+  signedOut,
+  loadingProfile,
+  authorized,
+  profileUnavailable,
+  accountSuspended,
+  error,
+}
 
+class AuthViewModel extends ChangeNotifier {
   AuthViewModel({AuthRepository? authRepository})
       : _authRepository = authRepository ?? AuthRepository() {
-    _init();
+    _subscription = _authRepository.authStateChanges.listen(
+      _onAuthChanged,
+      onError: (Object error) => _setFailure(error),
+    );
   }
 
+  final AuthRepository _authRepository;
+  late final StreamSubscription<User?> _subscription;
+
+  AuthPhase _phase = AuthPhase.checking;
+  AuthPhase get phase => _phase;
   bool _isLoading = false;
-  String? _errorMessage;
-  String? _successMessage;
-  UserModel? _currentUser;
-
-  // Getters
   bool get isLoading => _isLoading;
+  String? _errorMessage;
   String? get errorMessage => _errorMessage;
+  String? _successMessage;
   String? get successMessage => _successMessage;
+  UserModel? _currentUser;
   UserModel? get currentUser => _currentUser;
-  bool get isAuthenticated => _authRepository.currentFirebaseUser != null;
+  bool get isAuthenticated => _phase == AuthPhase.authorized;
 
-  // Listen to Firebase auth state on initialization
-  void _init() {
-    _authRepository.authStateChanges.listen((user) async {
-      if (user != null) {
-        _currentUser = await _authRepository.getUserProfile(user.uid);
-      } else {
-        _currentUser = null;
-      }
+  Future<void> _onAuthChanged(User? user) async {
+    if (user == null) {
+      _currentUser = null;
+      _errorMessage = null;
+      _phase = AuthPhase.signedOut;
       notifyListeners();
-    });
+      return;
+    }
+
+    _phase = AuthPhase.loadingProfile;
+    _currentUser = null;
+    notifyListeners();
+    try {
+      final profile = await _authRepository.getUserProfile(user.uid);
+      if (user.uid != _authRepository.currentFirebaseUser?.uid) return;
+      _currentUser = profile;
+      _errorMessage = null;
+      _phase = AuthPhase.authorized;
+    } on AccountSuspendedException catch (error) {
+      _currentUser = null;
+      _errorMessage = error.message;
+      _phase = AuthPhase.accountSuspended;
+    } on ProfileUnavailableException catch (error) {
+      _currentUser = null;
+      _errorMessage = error.message;
+      _phase = AuthPhase.profileUnavailable;
+    } catch (error) {
+      _currentUser = null;
+      _errorMessage = _messageFor(error);
+      _phase = AuthPhase.error;
+    }
+    notifyListeners();
   }
 
-  /// Sign Up Action
   Future<bool> signUp({
     required String firstName,
     required String lastName,
@@ -42,96 +81,131 @@ class AuthViewModel extends ChangeNotifier {
     required String phone,
     required String password,
   }) async {
-    _setLoading(true);
-    _clearMessages();
-
+    _beginAction();
     try {
-      final user = await _authRepository.signUp(
+      await _authRepository.signUp(
         firstName: firstName,
         lastName: lastName,
         email: email,
         phone: phone,
         password: password,
       );
-      _currentUser = user;
-      _successMessage = 'Account created successfully!';
-      _setLoading(false);
+      // Firebase emits authStateChanges as soon as Auth creates the account,
+      // potentially before its Firestore profile write finishes.
+      await retryProfileLoad();
+      _successMessage = 'Account created. Your player profile is ready.';
+      _finishAction();
       return true;
-    } catch (e) {
-      _errorMessage = e.toString().replaceAll('Exception: ', '');
-      _setLoading(false);
+    } catch (error) {
+      _errorMessage = _messageFor(error);
+      _finishAction();
       return false;
     }
   }
 
-  /// Sign In Action
   Future<bool> signIn({
     required String identifier,
     required String password,
   }) async {
-    _setLoading(true);
-    _clearMessages();
-
+    _beginAction();
     try {
-      final user = await _authRepository.signIn(
-        identifier: identifier,
-        password: password,
-      );
-      _currentUser = user;
-      _successMessage = 'Signed in successfully!';
-      _setLoading(false);
+      await _authRepository.signIn(identifier: identifier, password: password);
+      _successMessage = 'Signed in successfully.';
+      _finishAction();
       return true;
-    } catch (e) {
-      _errorMessage = e.toString().replaceAll('Exception: ', '');
-      _setLoading(false);
+    } catch (error) {
+      _errorMessage = _messageFor(error);
+      _finishAction();
       return false;
     }
   }
 
-  /// Reset Password Action
-  Future<bool> resetPassword(String identifier) async {
-    _setLoading(true);
-    _clearMessages();
-
+  Future<bool> resetPassword(String email) async {
+    _beginAction();
     try {
-      await _authRepository.sendPasswordResetEmail(identifier);
-      _successMessage = 'If an account exists, password reset instructions have been sent to the email.';
-      _setLoading(false);
+      await _authRepository.sendPasswordResetEmail(email);
+      _successMessage = 'If the account exists, reset instructions have been sent.';
+      _finishAction();
       return true;
-    } catch (e) {
-      _errorMessage = e.toString().replaceAll('Exception: ', '');
-      _setLoading(false);
+    } catch (error) {
+      _errorMessage = _messageFor(error);
+      _finishAction();
       return false;
     }
   }
 
-  /// Sign Out Action
+  Future<void> retryProfileLoad() async {
+    final user = _authRepository.currentFirebaseUser;
+    if (user != null) await _onAuthChanged(user);
+  }
+
   Future<void> signOut() async {
-    _setLoading(true);
+    _beginAction();
     try {
       await _authRepository.signOut();
       _currentUser = null;
-      _clearMessages();
-    } catch (e) {
-      _errorMessage = e.toString().replaceAll('Exception: ', '');
+      _phase = AuthPhase.signedOut;
+      _errorMessage = null;
+    } catch (error) {
+      _errorMessage = _messageFor(error);
     } finally {
-      _setLoading(false);
+      _finishAction();
     }
   }
 
-  /// Clear messages
   void clearMessages() {
-    _clearMessages();
-    notifyListeners();
-  }
-
-  void _clearMessages() {
     _errorMessage = null;
     _successMessage = null;
+    notifyListeners();
   }
 
-  void _setLoading(bool loading) {
-    _isLoading = loading;
+  void _beginAction() {
+    _isLoading = true;
+    _errorMessage = null;
+    _successMessage = null;
     notifyListeners();
+  }
+
+  void _finishAction() {
+    _isLoading = false;
+    notifyListeners();
+  }
+
+  void _setFailure(Object error) {
+    _phase = AuthPhase.error;
+    _errorMessage = _messageFor(error);
+    notifyListeners();
+  }
+
+  String _messageFor(Object error) {
+    if (error is FirebaseAuthException) {
+      switch (error.code) {
+        case 'user-not-found':
+        case 'invalid-credential':
+          return 'The email or password is incorrect.';
+        case 'wrong-password':
+          return 'The email or password is incorrect.';
+        case 'email-already-in-use':
+          return 'An account already exists for this email address.';
+        case 'invalid-email':
+          return 'Enter a valid email address.';
+        case 'weak-password':
+          return 'Choose a stronger password.';
+        case 'user-disabled':
+          return 'This account is disabled.';
+        case 'too-many-requests':
+          return 'Too many attempts. Try again later.';
+        case 'network-request-failed':
+          return 'Network connection failed. Check your internet connection.';
+      }
+      return error.message ?? 'Authentication failed. Please try again.';
+    }
+    return 'Could not verify your account profile. Check your connection and retry.';
+  }
+
+  @override
+  void dispose() {
+    _subscription.cancel();
+    super.dispose();
   }
 }
