@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../viewmodel/auth_viewmodel.dart';
 import '../authentication/widgets/sign_up.dart';
+import '../player_compare/compare_players_screen.dart';
+import '../team_management/search_add_player_screen.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({super.key});
@@ -11,14 +13,20 @@ class DashboardScreen extends StatelessWidget {
     final authViewModel = context.watch<AuthViewModel>();
     final user = authViewModel.currentUser;
 
+    const darkBg = Color(0xFF06130B);
+    const cardBg = Color(0xFF14291D);
+    const greenAccent = Color(0xFF1F5C3B);
+    const coralAccent = Color(0xFFFF6B5E);
+    const creamText = Color(0xFFF6F0E1);
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
           'Goal Sathi Dashboard',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
-        backgroundColor: const Color(0xFF06130B),
-        foregroundColor: const Color(0xFFF6F0E1),
+        backgroundColor: darkBg,
+        foregroundColor: creamText,
         actions: [
           IconButton(
             tooltip: 'Sign Out',
@@ -34,15 +42,16 @@ class DashboardScreen extends StatelessWidget {
           ),
         ],
       ),
-      backgroundColor: const Color(0xFF06130B),
+      backgroundColor: darkBg,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24.0),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20.0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              // User Info Card
               Card(
-                color: const Color(0xFF1F5C3B),
+                color: greenAccent,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -52,7 +61,7 @@ class DashboardScreen extends StatelessWidget {
                     children: [
                       CircleAvatar(
                         radius: 30,
-                        backgroundColor: const Color(0xFFFF6B5E),
+                        backgroundColor: coralAccent,
                         child: Text(
                           user != null && user.firstName.isNotEmpty
                               ? user.firstName[0].toUpperCase()
@@ -60,7 +69,7 @@ class DashboardScreen extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 28,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF06130B),
+                            color: darkBg,
                           ),
                         ),
                       ),
@@ -74,7 +83,7 @@ class DashboardScreen extends StatelessWidget {
                                   ? user.fullName
                                   : 'Welcome!',
                               style: const TextStyle(
-                                color: Color(0xFFF6F0E1),
+                                color: creamText,
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -83,7 +92,7 @@ class DashboardScreen extends StatelessWidget {
                             Text(
                               user?.email ?? 'No email available',
                               style: const TextStyle(
-                                color: Color(0xFFF6F0E1),
+                                color: creamText,
                                 fontSize: 14,
                               ),
                             ),
@@ -92,7 +101,7 @@ class DashboardScreen extends StatelessWidget {
                               Text(
                                 user.phone,
                                 style: const TextStyle(
-                                  color: Color(0xFFF6F0E1),
+                                  color: creamText,
                                   fontSize: 13,
                                 ),
                               ),
@@ -104,49 +113,183 @@ class DashboardScreen extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 28),
+
               const Text(
-                'YOUR MATCHES & TACTICS',
+                'TACTICAL TOOLS & FEATURES',
                 style: TextStyle(
-                  color: Color(0xFFFF6B5E),
+                  color: coralAccent,
                   fontSize: 12,
                   fontWeight: FontWeight.bold,
                   letterSpacing: 1.5,
                 ),
               ),
               const SizedBox(height: 16),
-              Expanded(
-                child: Center(
+
+              // Feature Card 1: Compare Players
+              _FeatureCard(
+                title: 'Compare Two Players',
+                subtitle: 'Compare stats, pace, shooting, & performance side-by-side',
+                icon: Icons.compare_arrows,
+                accentColor: coralAccent,
+                cardBg: cardBg,
+                creamText: creamText,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const ComparePlayersScreen(),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 14),
+
+              // Feature Card 2: Search & Add Player to Team
+              _FeatureCard(
+                title: 'Search & Add Player to Team',
+                subtitle: 'Filter squad candidates by position & manage team roster',
+                icon: Icons.person_search,
+                accentColor: greenAccent,
+                cardBg: cardBg,
+                creamText: creamText,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SearchAddPlayerScreen(),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 28),
+
+              const Text(
+                'YOUR MATCHES & STATS',
+                style: TextStyle(
+                  color: coralAccent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  letterSpacing: 1.5,
+                ),
+              ),
+              const SizedBox(height: 16),
+
+              Card(
+                color: cardBg,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(24.0),
                   child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       const Icon(
                         Icons.sports_soccer,
-                        size: 72,
-                        color: Color(0xFF1F5C3B),
+                        size: 56,
+                        color: greenAccent,
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 12),
                       Text(
                         'Welcome to Goal Sathi, ${user?.firstName ?? 'User'}!',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: Color(0xFFF6F0E1),
-                          fontSize: 18,
+                          color: creamText,
+                          fontSize: 16,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 6),
                       const Text(
-                        'You are securely logged in with Firebase.',
+                        'All features are active and ready.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: Colors.grey,
-                          fontSize: 14,
+                          fontSize: 13,
                         ),
                       ),
                     ],
                   ),
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FeatureCard extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color accentColor;
+  final Color cardBg;
+  final Color creamText;
+  final VoidCallback onTap;
+
+  const _FeatureCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.accentColor,
+    required this.cardBg,
+    required this.creamText,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: cardBg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: accentColor.withValues(alpha: 0.4), width: 1),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(16.0),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: accentColor, size: 28),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: creamText,
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: Colors.grey,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(
+                Icons.arrow_forward_ios,
+                color: Colors.grey,
+                size: 16,
               ),
             ],
           ),

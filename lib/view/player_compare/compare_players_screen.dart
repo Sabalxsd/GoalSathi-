@@ -73,7 +73,7 @@ class _ComparePlayersView extends StatelessWidget {
                       'VS',
                       style: TextStyle(
                         color: coralAccent,
-                        fontWeight: FontWeight.black,
+                        fontWeight: FontWeight.w900,
                         fontSize: 18,
                       ),
                     ),
