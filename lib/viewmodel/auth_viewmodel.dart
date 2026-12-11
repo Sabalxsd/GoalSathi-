@@ -134,6 +134,26 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+  Future<bool> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    _beginAction();
+    try {
+      await _authRepository.updatePassword(
+        currentPassword: currentPassword,
+        newPassword: newPassword,
+      );
+      _successMessage = 'Password updated successfully.';
+      _finishAction();
+      return true;
+    } catch (error) {
+      _errorMessage = _messageFor(error);
+      _finishAction();
+      return false;
+    }
+  }
+
   Future<void> retryProfileLoad() async {
     final user = _authRepository.currentFirebaseUser;
     if (user != null) await _onAuthChanged(user);
