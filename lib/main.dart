@@ -9,9 +9,9 @@ import 'view/dashboard/admin_dashboard_screen.dart';
 import 'view/dashboard/coach_dashboard_screen.dart';
 import 'view/dashboard/player_dashboard_screen.dart';
 import 'viewmodel/admin_dashboard_viewmodel.dart';
+import 'viewmodel/auth_viewmodel.dart';
 import 'viewmodel/coach_dashboard_viewmodel.dart';
 import 'viewmodel/player_dashboard_viewmodel.dart';
-import 'viewmodel/auth_viewmodel.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
