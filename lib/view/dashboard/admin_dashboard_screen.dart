@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../model/admin_user_summary.dart';
 import '../../model/user_model.dart';
 import '../../viewmodel/admin_dashboard_viewmodel.dart';
+import '../widgets/app_loading_indicator.dart';
 import 'dashboard_components.dart';
 
 class AdminDashboardScreen extends StatefulWidget {
@@ -83,9 +84,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ]),
             const SizedBox(height: 10),
             if (vm.isLoading)
-              const Padding(
-                padding: EdgeInsets.all(20),
-                child: CircularProgressIndicator(color: goalCoral),
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.all(20),
+                  child: AppLoadingIndicator(width: 100, height: 100),
+                ),
               )
             else if (vm.users.isEmpty)
               const EmptyDashboardMessage('No registered users were returned.')

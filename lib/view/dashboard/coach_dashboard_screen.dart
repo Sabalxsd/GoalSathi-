@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../model/team_models.dart';
 import '../../viewmodel/auth_viewmodel.dart';
 import '../../viewmodel/coach_dashboard_viewmodel.dart';
+import '../widgets/app_loading_indicator.dart';
 import 'dashboard_components.dart';
 
 class CoachDashboardScreen extends StatefulWidget {
@@ -87,7 +88,13 @@ class _CoachDashboardScreenState extends State<CoachDashboardScreen> {
             if (team != null)
               Text('Visibility: ${team.visibility} · ${vm.members.length} players',
                   style: TextStyle(color: goalCream.withValues(alpha: .65))),
-            if (vm.isLoading) const LinearProgressIndicator(color: goalCoral),
+            if (vm.isLoading)
+              const Center(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: AppLoadingIndicator(width: 80, height: 80),
+                ),
+              ),
           ]),
         ),
         DashboardSection(
