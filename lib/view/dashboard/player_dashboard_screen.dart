@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../viewmodel/auth_viewmodel.dart';
 import '../../viewmodel/player_dashboard_viewmodel.dart';
+import '../widgets/app_loading_indicator.dart';
 import 'dashboard_components.dart';
 
 class PlayerDashboardScreen extends StatefulWidget {
@@ -73,7 +74,7 @@ class _PlayerDashboardScreenState extends State<PlayerDashboardScreen> {
           title: 'Match history and ratings',
           icon: Icons.sports_soccer,
           child: stats.isLoading
-              ? const Center(child: CircularProgressIndicator(color: goalCoral))
+              ? const Center(child: AppLoadingIndicator(width: 100, height: 100))
               : stats.error != null
                   ? Column(children: [
                       EmptyDashboardMessage(stats.error!),

@@ -8,10 +8,11 @@ import 'view/authentication/widgets/sign_up.dart';
 import 'view/dashboard/admin_dashboard_screen.dart';
 import 'view/dashboard/coach_dashboard_screen.dart';
 import 'view/dashboard/player_dashboard_screen.dart';
+import 'view/widgets/app_loading_indicator.dart';
 import 'viewmodel/admin_dashboard_viewmodel.dart';
+import 'viewmodel/auth_viewmodel.dart';
 import 'viewmodel/coach_dashboard_viewmodel.dart';
 import 'viewmodel/player_dashboard_viewmodel.dart';
-import 'viewmodel/auth_viewmodel.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -59,7 +60,7 @@ class AuthWrapper extends StatelessWidget {
     switch (auth.phase) {
       case AuthPhase.checking:
       case AuthPhase.loadingProfile:
-        return const _AuthLoadingScreen();
+        return const AppLoadingScreen();
       case AuthPhase.signedOut:
         return const SignInPage();
       case AuthPhase.authorized:
@@ -80,16 +81,6 @@ class AuthWrapper extends StatelessWidget {
         );
     }
   }
-}
-
-class _AuthLoadingScreen extends StatelessWidget {
-  const _AuthLoadingScreen();
-
-  @override
-  Widget build(BuildContext context) => const Scaffold(
-        backgroundColor: Color(0xFF06130B),
-        body: Center(child: CircularProgressIndicator(color: Color(0xFFFF6B5E))),
-      );
 }
 
 class _AccessIssueScreen extends StatelessWidget {
