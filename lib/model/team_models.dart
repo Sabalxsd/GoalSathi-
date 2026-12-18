@@ -9,12 +9,14 @@ class TeamModel {
     required this.name,
     required this.ownerCoachUid,
     required this.visibility,
+    required this.inviteCode,
   });
 
   final String id;
   final String name;
   final String ownerCoachUid;
   final String visibility;
+  final String inviteCode;
 
   factory TeamModel.fromSnapshot(
     QueryDocumentSnapshot<Map<String, dynamic>> snapshot,
@@ -25,6 +27,7 @@ class TeamModel {
       name: data['name'] as String? ?? '',
       ownerCoachUid: data['ownerCoachUid'] as String? ?? '',
       visibility: data['visibility'] as String? ?? 'private',
+      inviteCode: data['inviteCode'] as String? ?? '',
     );
   }
 }

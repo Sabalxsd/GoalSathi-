@@ -1,7 +1,9 @@
+import 'dart:math';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
 import '../model/team_models.dart';
+import '../model/user_model.dart';
 
 class TeamRepository {
   TeamRepository({
@@ -13,6 +15,12 @@ class TeamRepository {
   final FirebaseFirestore _firestore;
   final FirebaseFunctions _functions;
 
+  String _generateInviteCode() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    final rnd = Random();
+    return List.generate(6, (index) => chars[rnd.nextInt(chars.length)]).join();
+  }
+
   Stream<List<TeamModel>> watchCoachTeams(String coachUid) {
     return _firestore.collection('teams')
         .where('ownerCoachUid', isEqualTo: coachUid)
@@ -21,14 +29,50 @@ class TeamRepository {
   }
 
   Future<String> createTeam(String coachUid, String name) async {
+    final inviteCode = _generateInviteCode();
     final ref = await _firestore.collection('teams').add({
       'name': name.trim(),
       'ownerCoachUid': coachUid,
       'visibility': 'private',
+      'inviteCode': inviteCode,
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
     return ref.id;
+  }
+
+  Future<void> joinTeamWithInviteCode({
+    required String inviteCode,
+    required UserModel user,
+  }) async {
+    final normalizedCode = inviteCode.trim().toUpperCase();
+    final querySnapshot = await _firestore
+        .collection('teams')
+        .where('inviteCode', isEqualTo: normalizedCode)
+        .limit(1)
+        .get();
+
+    if (querySnapshot.docs.isEmpty) {
+      throw Exception('Invalid invite code. Please check and try again.');
+    }
+
+    final teamDoc = querySnapshot.docs.first;
+    final teamId = teamDoc.id;
+    final teamName = teamDoc.data()['name'] as String? ?? 'Team';
+
+    await _firestore
+        .collection('teams')
+        .doc(teamId)
+        .collection('members')
+        .doc(user.uid)
+        .set({
+      'uid': user.uid,
+      'teamId': teamId,
+      'teamName': teamName,
+      'fullName': user.fullName,
+      'position': 'Player',
+      'joinedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
   }
 
   Stream<List<TeamMemberModel>> watchMembers(String teamId) {
