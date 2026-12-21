@@ -166,6 +166,22 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+  Future<bool> deleteAccountAndPersonalData() async {
+    _beginAction();
+    try {
+      await _authRepository.deleteAccountAndPersonalData();
+      _currentUser = null;
+      _phase = AuthPhase.signedOut;
+      _successMessage = 'Your account and personal data have been permanently deleted.';
+      _finishAction();
+      return true;
+    } catch (error) {
+      _errorMessage = _messageFor(error);
+      _finishAction();
+      return false;
+    }
+  }
+
   Future<void> retryProfileLoad() async {
     final user = _authRepository.currentFirebaseUser;
     if (user != null) await _onAuthChanged(user);

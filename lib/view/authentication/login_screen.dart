@@ -88,7 +88,7 @@ class _LoginScreenState extends State<LoginScreen> {
               imagePath,
               height: 22,
               width: 22,
-              errorBuilder: (_, __, ___) =>
+              errorBuilder: (context, error, stackTrace) =>
                   Icon(fallback, color: cream, size: 24),
             ),
             const SizedBox(width: 8),

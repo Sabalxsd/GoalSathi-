@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../viewmodel/auth_viewmodel.dart';
+import '../dashboard/match_history_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
-  // Put your images in assets/images/ and list them in pubspec.yaml
   static const highlights = [
     {'label': 'Gojo', 'image': 'assets/images/gojo.jpeg'},
     {'label': 'Goku', 'image': 'assets/images/goku.jpeg'},
@@ -22,22 +25,74 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _confirmAccountDeletion(BuildContext context) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.red),
+            SizedBox(width: 8),
+            Text('Delete Account?'),
+          ],
+        ),
+        content: const Text(
+          'Are you sure you want to delete your account and personal data? '
+          'This action is permanent and cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete Permanently'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true && context.mounted) {
+      final authVM = context.read<AuthViewModel>();
+      final ok = await authVM.deleteAccountAndPersonalData();
+      if (!context.mounted) return;
+      if (ok) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Your account and personal data have been deleted.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(authVM.errorMessage ?? 'Could not delete account.'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final user = context.watch<AuthViewModel>().currentUser;
+
     return Scaffold(
       backgroundColor: const Color(0xFFFDF6FF),
       appBar: AppBar(
         backgroundColor: const Color(0xFFFDF6FF),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-          onPressed: () {},
+          onPressed: () => Navigator.of(context).maybePop(),
         ),
-        title: const Text('Sabal Khanal',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500)),
+        title: Text(
+          user?.fullName ?? 'User Profile',
+          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
+        ),
         centerTitle: true,
-        actions: [
-          IconButton(icon: const Icon(Icons.more_horiz), onPressed: () {}),
-        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -48,19 +103,27 @@ class ProfileScreen extends StatelessWidget {
               // Avatar + stats
               Row(
                 children: [
-                  const CircleAvatar(
+                  CircleAvatar(
                     radius: 40,
-                    backgroundColor: Color(0xFFDDE3D8),
-                    backgroundImage: AssetImage('assets/images/bird.jpeg'),
+                    backgroundColor: const Color(0xFFDDE3D8),
+                    child: Text(
+                      user != null && user.firstName.isNotEmpty
+                          ? user.firstName[0].toUpperCase()
+                          : 'U',
+                      style: const TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 20),
                   Expanded(
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
-                        _stat('50', 'Posts'),
-                        _stat('100M', 'Followers'),
-                        _stat('1', 'Following'),
+                        _stat('12', 'Matches'),
+                        _stat('5', 'Goals'),
+                        _stat('3', 'Assists'),
                       ],
                     ),
                   ),
@@ -68,46 +131,52 @@ class ProfileScreen extends StatelessWidget {
               ),
               const SizedBox(height: 12),
 
-              // Name + bio
-              const Text('sxbal.exe',
-                  style: TextStyle(fontWeight: FontWeight.bold)),
+              Text(
+                user?.email ?? 'user@goalsathi.com',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
               const SizedBox(height: 4),
-              const Text(
-                'lost in a different world 🌙\n',
-                style: TextStyle(color: Colors.lightBlue, fontSize: 13),
+              Text(
+                'Role: ${user?.role.name ?? "Player"} • Goal Sathi Member\n',
+                style: const TextStyle(color: Colors.lightBlue, fontSize: 13),
               ),
               const SizedBox(height: 16),
 
+              // Action Buttons
               Row(
                 children: [
                   Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.blue,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(10),
-                                side: BorderSide(color: Colors.black,width: 1)
-                            )
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        onPressed: (){},
-                        child: Text("Follow")),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: OutlinedButton(
-                        onPressed: (){},
-                        child: Text("Message")),
+                      ),
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const MatchHistoryScreen(),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.history),
+                      label: const Text("Match History"),
+                    ),
                   ),
                 ],
               ),
+
+              const SizedBox(height: 16),
+
               SizedBox(
                 height: 90,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   itemCount: highlights.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 14),
+                  separatorBuilder: (context, index) => const SizedBox(width: 14),
                   itemBuilder: (context, i) {
                     final h = highlights[i];
                     return Column(
@@ -116,8 +185,7 @@ class ProfileScreen extends StatelessWidget {
                           padding: const EdgeInsets.all(2),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border:
-                            Border.all(color: Colors.black87, width: 1.5),
+                            border: Border.all(color: Colors.black87, width: 1.5),
                           ),
                           child: CircleAvatar(
                             radius: 28,
@@ -132,6 +200,34 @@ class ProfileScreen extends StatelessWidget {
                   },
                 ),
               ),
+
+              const Divider(height: 32),
+
+              // Feature 1.12: Delete Account and Personal Data
+              Card(
+                color: Colors.red.shade50,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  side: BorderSide(color: Colors.red.shade200),
+                ),
+                child: ListTile(
+                  leading: const Icon(Icons.delete_forever, color: Colors.red),
+                  title: const Text(
+                    'Delete Account and Personal Data',
+                    style: TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  subtitle: const Text(
+                    'Permanently remove your Goal Sathi profile and match data.',
+                    style: TextStyle(fontSize: 12),
+                  ),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 16, color: Colors.red),
+                  onTap: () => _confirmAccountDeletion(context),
+                ),
+              ),
+              const SizedBox(height: 24),
             ],
           ),
         ),

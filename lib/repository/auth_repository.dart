@@ -64,6 +64,19 @@ class AuthRepository {
     return _auth.sendPasswordResetEmail(email: email.trim());
   }
 
+  Future<void> deleteAccountAndPersonalData() async {
+    final user = _auth.currentUser;
+    if (user == null) throw StateError('No active user logged in.');
+
+    final uid = user.uid;
+
+    // Delete user profile document from Firestore
+    await _firestore.collection('users').doc(uid).delete().catchError((_) {});
+
+    // Delete Firebase Authentication user account
+    await user.delete();
+  }
+
   Future<void> sendEmailVerification() async {
     final user = _auth.currentUser;
     if (user != null) {

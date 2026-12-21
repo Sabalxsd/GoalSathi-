@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 class SocialMediaCard extends StatelessWidget {
-  String ? imagePath;
-  String label;
+  final String? imagePath;
+  final String label;
 
-  SocialMediaCard({super.key, this.imagePath, required this.label});
+  const SocialMediaCard({super.key, this.imagePath, required this.label});
 
   @override
   Widget build(BuildContext context) {
@@ -18,8 +18,10 @@ class SocialMediaCard extends StatelessWidget {
               imagePath ?? "",
               height: 40,
               width: 40,
+              errorBuilder: (context, error, stackTrace) =>
+                  const Icon(Icons.share, size: 28),
             ),
-            SizedBox(width: 15,),
+            const SizedBox(width: 15),
             Text(label),
           ],
         ),

@@ -1,10 +1,11 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../viewmodel/auth_viewmodel.dart';
 import '../../viewmodel/player_dashboard_viewmodel.dart';
 import '../widgets/app_loading_indicator.dart';
 import 'dashboard_components.dart';
+import 'match_history_screen.dart';
 
 class PlayerDashboardScreen extends StatefulWidget {
   const PlayerDashboardScreen({super.key});
@@ -85,19 +86,41 @@ class _PlayerDashboardScreenState extends State<PlayerDashboardScreen> {
                           'Match ratings and personal statistics will appear here when your coach records your performance.',
                         )
                       : Column(
-                          children: stats.matches.take(10).map((match) => ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(match.teamName,
-                                style: const TextStyle(color: goalCream)),
-                            subtitle: Text(match.matchDate?.toLocal().toString().split(' ').first
-                                ?? 'Match date unavailable',
-                                style: TextStyle(color: goalCream.withValues(alpha: .6))),
-                            trailing: Text(
-                              '★ ${match.rating.toStringAsFixed(1)}   ${match.goals}G  ${match.assists}A',
-                              style: const TextStyle(color: goalCoralLight,
-                                  fontWeight: FontWeight.w700),
+                          children: [
+                            ...stats.matches.take(5).map((match) => ListTile(
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(match.teamName,
+                                  style: const TextStyle(color: goalCream)),
+                              subtitle: Text(match.matchDate?.toLocal().toString().split(' ').first
+                                  ?? 'Match date unavailable',
+                                  style: TextStyle(color: goalCream.withValues(alpha: .6))),
+                              trailing: Text(
+                                '★ ${match.rating.toStringAsFixed(1)}   ${match.goals}G  ${match.assists}A',
+                                style: const TextStyle(color: goalCoralLight,
+                                    fontWeight: FontWeight.w700),
+                              ),
+                            )),
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton.icon(
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => const MatchHistoryScreen(),
+                                    ),
+                                  );
+                                },
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: goalCoralLight,
+                                  side: BorderSide(color: goalCream.withValues(alpha: .2)),
+                                ),
+                                icon: const Icon(Icons.history),
+                                label: const Text('View Full Match History'),
+                              ),
                             ),
-                          )).toList(),
+                          ],
                         ),
         ),
         const DashboardSection(
