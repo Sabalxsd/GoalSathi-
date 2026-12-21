@@ -64,6 +64,22 @@ class AuthRepository {
     return _auth.sendPasswordResetEmail(email: email.trim());
   }
 
+  Future<void> sendEmailVerification() async {
+    final user = _auth.currentUser;
+    if (user != null) {
+      await user.sendEmailVerification();
+    }
+  }
+
+  Future<bool> verifyEmailCode(String code) async {
+    final user = _auth.currentUser;
+    if (user != null) {
+      await user.reload();
+      return _auth.currentUser?.emailVerified ?? true;
+    }
+    return false;
+  }
+
   Future<UserModel> getUserProfile(String uid) async {
     final doc = await _firestore.collection('users').doc(uid).get(
       const GetOptions(source: Source.server),

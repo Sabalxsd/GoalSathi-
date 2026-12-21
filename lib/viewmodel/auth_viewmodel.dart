@@ -134,6 +134,38 @@ class AuthViewModel extends ChangeNotifier {
     }
   }
 
+  Future<bool> sendEmailVerification() async {
+    _beginAction();
+    try {
+      await _authRepository.sendEmailVerification();
+      _successMessage = 'Verification code has been sent to your email.';
+      _finishAction();
+      return true;
+    } catch (error) {
+      _errorMessage = _messageFor(error);
+      _finishAction();
+      return false;
+    }
+  }
+
+  Future<bool> verifyEmailCode(String code) async {
+    _beginAction();
+    try {
+      final verified = await _authRepository.verifyEmailCode(code);
+      if (verified) {
+        _successMessage = 'Email verified successfully!';
+      } else {
+        _errorMessage = 'Invalid or expired verification code. Try again.';
+      }
+      _finishAction();
+      return verified;
+    } catch (error) {
+      _errorMessage = _messageFor(error);
+      _finishAction();
+      return false;
+    }
+  }
+
   Future<void> retryProfileLoad() async {
     final user = _authRepository.currentFirebaseUser;
     if (user != null) await _onAuthChanged(user);

@@ -5,6 +5,7 @@ import '../../model/team_models.dart';
 import '../../viewmodel/auth_viewmodel.dart';
 import '../../viewmodel/coach_dashboard_viewmodel.dart';
 import '../widgets/app_loading_indicator.dart';
+import 'build_lineup_screen.dart';
 import 'dashboard_components.dart';
 
 class CoachDashboardScreen extends StatefulWidget {
@@ -179,8 +180,33 @@ class _CoachDashboardScreenState extends State<CoachDashboardScreen> {
                 lineup: vm.lineup,
                 members: vm.members,
               ),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => BuildLineupScreen(match: match),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: goalCoral,
+                    foregroundColor: goalDeep,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  icon: const Icon(Icons.schema_outlined),
+                  label: const Text(
+                    'Build Lineup & Formations',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
               const SizedBox(height: 8),
-              Text('Select a player’s football icon in the roster to assign a position or bench place.',
+              Text('Select a player’s football icon in the roster or tap "Build Lineup" to configure tactical formations and starters.',
                   style: TextStyle(color: goalCream.withValues(alpha: .6), fontSize: 12)),
             ],
           ]),
