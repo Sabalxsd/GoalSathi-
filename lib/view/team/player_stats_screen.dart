@@ -40,7 +40,7 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
         backgroundColor: _deep,
         elevation: 0,
         title: Text(
-          '${widget.playerName} · Stats & Form',
+          '${widget.playerName} · Season Stats & Form',
           style: const TextStyle(color: _cream, fontSize: 18, fontWeight: FontWeight.w700),
         ),
         iconTheme: const IconThemeData(color: _cream),
@@ -64,13 +64,13 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
           if (stats.isEmpty) {
             return Center(
               child: Text(
-                'No match statistics recorded yet.',
+                'No match statistics recorded for this season yet.',
                 style: TextStyle(color: _cream.withValues(alpha: 0.6)),
               ),
             );
           }
 
-          // Calculate Per-90 Stats
+          // Calculate Season & Per-90 Stats
           int totalMinutes = 0;
           int totalGoals = 0;
           int totalAssists = 0;
@@ -85,7 +85,8 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
 
           final double goalsPer90 = totalMinutes > 0 ? (totalGoals / totalMinutes) * 90 : 0;
           final double assistsPer90 = totalMinutes > 0 ? (totalAssists / totalMinutes) * 90 : 0;
-          final double avgRating = stats.isNotEmpty ? totalRating / stats.length : 0;
+          final double seasonAvgRating = stats.isNotEmpty ? totalRating / stats.length : 0;
+          final int appearances = stats.length;
 
           // Recent form (last 5 matches)
           final recentMatches = stats.take(5).toList();
@@ -93,6 +94,8 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
+              _buildSeasonRatingCard(seasonAvgRating, appearances, totalGoals, totalAssists),
+              const SizedBox(height: 24),
               _buildSectionTitle('Per-90 Performance Metrics'),
               const SizedBox(height: 12),
               Row(
@@ -120,7 +123,7 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
                   Expanded(
                     child: _buildMetricCard(
                       label: 'Avg Rating',
-                      value: avgRating.toStringAsFixed(1),
+                      value: seasonAvgRating.toStringAsFixed(1),
                       icon: Icons.star_rate_rounded,
                     ),
                   ),
@@ -142,6 +145,117 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
           );
         },
       ),
+    );
+  }
+
+  Widget _buildSeasonRatingCard(double avgRating, int appearances, int goals, int assists) {
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [const Color(0xFF1F5C3B), const Color(0xFF102319)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _coral.withValues(alpha: 0.3)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Season Average Rating',
+                style: TextStyle(
+                  color: _cream,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: _coral.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
+                  '2025/26 Season',
+                  style: TextStyle(color: _coralLight, fontSize: 11, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                avgRating.toStringAsFixed(2),
+                style: const TextStyle(
+                  color: _cream,
+                  fontSize: 42,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: -1,
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Text(
+                '/ 10',
+                style: TextStyle(
+                  color: _coralLight,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Divider(color: _cream.withValues(alpha: 0.15), height: 1),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            children: [
+              _buildSeasonStatItem('Appearances', '$appearances'),
+              _buildSeasonStatItem('Goals', '$goals'),
+              _buildSeasonStatItem('Assists', '$assists'),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSeasonStatItem(String label, String value) {
+    return Column(
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            color: _cream,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          style: TextStyle(
+            color: _cream.withValues(alpha: 0.6),
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 
