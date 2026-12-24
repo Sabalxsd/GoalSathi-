@@ -235,6 +235,21 @@ class TeamRepository {
         .collection('lineupPlayers').doc(uid).delete();
   }
 
+  Future<void> deletePlayerStat({
+    required String teamId,
+    required String matchId,
+    required String uid,
+  }) async {
+    await _firestore
+        .collection('teams')
+        .doc(teamId)
+        .collection('matches')
+        .doc(matchId)
+        .collection('playerStats')
+        .doc(uid)
+        .delete();
+  }
+
   Future<List<PlayerMatchStat>> getPlayerStats(String uid) async {
     final snapshot = await _firestore.collectionGroup('playerStats')
         .where('uid', isEqualTo: uid)

@@ -29,7 +29,145 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
   @override
   void initState() {
     super.initState();
-    _statsFuture = _teamRepository.getPlayerStats(widget.playerUid);
+    _refreshStats();
+  }
+
+  void _refreshStats() {
+    setState(() {
+      _statsFuture = _teamRepository.getPlayerStats(widget.playerUid);
+    });
+  }
+
+  Future<void> _deleteStat(PlayerMatchStat stat) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF102319),
+        title: const Text('Delete Stat', style: TextStyle(color: _cream)),
+        content: const Text(
+          'Are you sure you want to delete this match statistic entry?',
+          style: TextStyle(color: _cream),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel', style: TextStyle(color: _coralLight)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: _coral),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete', style: TextStyle(color: _deep)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed == true) {
+      try {
+        await _teamRepository.deletePlayerStat(
+          teamId: stat.teamId,
+          matchId: stat.matchId,
+          uid: stat.uid,
+        );
+        _refreshStats();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Stat deleted successfully'), backgroundColor: _forestLight),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to delete stat: $e'), backgroundColor: _coral),
+        );
+      }
+    }
+  }
+
+  Future<void> _editStat(PlayerMatchStat stat) async {
+    final ratingController = TextEditingController(text: stat.rating.toString());
+    final goalsController = TextEditingController(text: stat.goals.toString());
+    final assistsController = TextEditingController(text: stat.assists.toString());
+    final minutesController = TextEditingController(text: stat.minutes.toString());
+
+    final updated = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        backgroundColor: const Color(0xFF102319),
+        title: const Text('Edit Match Stat', style: TextStyle(color: _cream)),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: ratingController,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                style: const TextStyle(color: _cream),
+                decoration: const InputDecoration(labelText: 'Rating (0-10)', labelStyle: TextStyle(color: _coralLight)),
+              ),
+              TextField(
+                controller: goalsController,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(color: _cream),
+                decoration: const InputDecoration(labelText: 'Goals', labelStyle: TextStyle(color: _coralLight)),
+              ),
+              TextField(
+                controller: assistsController,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(color: _cream),
+                decoration: const InputDecoration(labelText: 'Assists', labelStyle: TextStyle(color: _coralLight)),
+              ),
+              TextField(
+                controller: minutesController,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(color: _cream),
+                decoration: const InputDecoration(labelText: 'Minutes Played', labelStyle: TextStyle(color: _coralLight)),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel', style: TextStyle(color: _coralLight)),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: _coral),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Save', style: TextStyle(color: _deep)),
+          ),
+        ],
+      ),
+    );
+
+    if (updated == true) {
+      try {
+        final newRating = double.tryParse(ratingController.text) ?? stat.rating;
+        final newGoals = int.tryParse(goalsController.text) ?? stat.goals;
+        final newAssists = int.tryParse(assistsController.text) ?? stat.assists;
+        final newMinutes = int.tryParse(minutesController.text) ?? stat.minutes;
+
+        await _teamRepository.setPlayerStats(
+          team: TeamModel(id: stat.teamId, name: stat.teamName, ownerCoachUid: '', visibility: 'private', inviteCode: ''),
+          match: MatchModel(id: stat.matchId, teamId: stat.teamId, opponent: '', kickoffAt: stat.matchDate, status: '', goalsFor: 0, goalsAgainst: 0, formation: ''),
+          player: TeamMemberModel(uid: stat.uid, teamId: stat.teamId, teamName: stat.teamName, fullName: widget.playerName),
+          rating: newRating,
+          goals: newGoals,
+          assists: newAssists,
+          minutes: newMinutes,
+        );
+
+        _refreshStats();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Stat updated successfully'), backgroundColor: _forestLight),
+        );
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to update stat: $e'), backgroundColor: _coral),
+        );
+      }
+    }
   }
 
   @override
@@ -138,7 +276,7 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
                 ],
               ),
               const SizedBox(height: 32),
-              _buildSectionTitle('Recent Form (Last ${recentMatches.length} Matches)'),
+              _buildSectionTitle('Recent Form & Match Log'),
               const SizedBox(height: 12),
               ...recentMatches.map(_buildMatchStatCard),
             ],
@@ -152,8 +290,8 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [const Color(0xFF1F5C3B), const Color(0xFF102319)],
+        gradient: const LinearGradient(
+          colors: [Color(0xFF1F5C3B), Color(0xFF102319)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
@@ -326,36 +464,60 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                stat.teamName,
-                style: const TextStyle(
-                  color: _cream,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  stat.teamName,
+                  style: const TextStyle(
+                    color: _cream,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                stat.matchDate != null
-                    ? stat.matchDate!.toLocal().toIso8601String().split('T').first
-                    : 'Recent Match',
-                style: TextStyle(
-                  color: _cream.withValues(alpha: 0.5),
-                  fontSize: 12,
+                const SizedBox(height: 4),
+                Text(
+                  stat.matchDate != null
+                      ? stat.matchDate!.toLocal().toIso8601String().split('T').first
+                      : 'Recent Match',
+                  style: TextStyle(
+                    color: _cream.withValues(alpha: 0.5),
+                    fontSize: 12,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
           Row(
             children: [
               _badge('${stat.goals}G', _coral),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               _badge('${stat.assists}A', _forestLight),
-              const SizedBox(width: 6),
+              const SizedBox(width: 4),
               _badge('${stat.rating.toStringAsFixed(1)} ★', Colors.amber.shade700),
+              const SizedBox(width: 4),
+              PopupMenuButton<String>(
+                icon: const Icon(Icons.more_vert, color: _cream, size: 20),
+                color: const Color(0xFF102319),
+                onSelected: (value) {
+                  if (value == 'edit') {
+                    _editStat(stat);
+                  } else if (value == 'delete') {
+                    _deleteStat(stat);
+                  }
+                },
+                itemBuilder: (context) => [
+                  const PopupMenuItem(
+                    value: 'edit',
+                    child: Text('Edit Stat', style: TextStyle(color: _cream)),
+                  ),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Delete Stat', style: TextStyle(color: _coral)),
+                  ),
+                ],
+              ),
             ],
           ),
         ],
@@ -365,17 +527,17 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
 
   Widget _badge(String text, Color color) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.2),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: color.withValues(alpha: 0.5)),
       ),
       child: Text(
         text,
         style: TextStyle(
           color: color,
-          fontSize: 12,
+          fontSize: 11,
           fontWeight: FontWeight.w800,
         ),
       ),
