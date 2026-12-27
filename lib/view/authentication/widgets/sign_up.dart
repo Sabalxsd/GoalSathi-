@@ -2,7 +2,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import '../../../viewmodel/auth_viewmodel.dart';
 
-/// Mobile Goal Sathi authentication page connected to Firebase via AuthViewModel (MVVM Architecture).
 class SignInPage extends StatefulWidget {
   const SignInPage({
     super.key,
@@ -11,7 +10,6 @@ class SignInPage extends StatefulWidget {
     this.onResetPassword,
   });
 
-  /// Optional callbacks if custom handling is needed; otherwise defaults to Firebase AuthViewModel.
   final Future<String?> Function(String identifier, String password)? onSignIn;
   final Future<String?> Function({
     required String firstName,

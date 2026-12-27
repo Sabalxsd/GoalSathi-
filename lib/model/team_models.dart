@@ -1,7 +1,10 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
-DateTime? _asDate(Object? value) =>
-    value is Timestamp ? value.toDate() : value is DateTime ? value : null;
+DateTime? _asDate(Object? value) => value is Timestamp
+    ? value.toDate()
+    : value is DateTime
+    ? value
+    : null;
 
 class TeamModel {
   const TeamModel({
@@ -9,12 +12,16 @@ class TeamModel {
     required this.name,
     required this.ownerCoachUid,
     required this.visibility,
+    this.updatedAt,
+    this.isArchived = false,
   });
 
   final String id;
   final String name;
   final String ownerCoachUid;
   final String visibility;
+  final DateTime? updatedAt;
+  final bool isArchived;
 
   factory TeamModel.fromSnapshot(
     QueryDocumentSnapshot<Map<String, dynamic>> snapshot,
@@ -25,6 +32,8 @@ class TeamModel {
       name: data['name'] as String? ?? '',
       ownerCoachUid: data['ownerCoachUid'] as String? ?? '',
       visibility: data['visibility'] as String? ?? 'private',
+      updatedAt: _asDate(data['updatedAt']),
+      isArchived: data['isArchived'] as bool? ?? false,
     );
   }
 }

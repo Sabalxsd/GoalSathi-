@@ -4,12 +4,12 @@ Target: Firebase project `goal-sathi`, Standard `(default)` database. The rules 
 
 ## Collections and access
 
-- `users/{uid}`: private profile containing email and phone. The user can read their own document and update only first name, last name, and phone. Client-created profiles must be active players. Role/status changes are performed by Admin SDK callable functions.
-- `teams/{teamId}`: name, owner coach UID, visibility, and timestamps. Owners create and manage their team. Team members and authorized coaches can read it. Only active coach claims can manage team data.
+- `users/{uid}`: private profile containing email and phone. The user can read their own document and update first name, last name, phone, and `statsVisibility` (`private`, `team`, or `public`). Client-created profiles must be active players. Role/status changes are performed by Admin SDK callable functions.
+- `teams/{teamId}`: name, owner coach UID, visibility, timestamps, and optional archive fields. Owners create/manage the team, edit details with optimistic concurrency, and soft-archive it without deleting match history. Team members and authorized coaches can read it.
 - `teams/{teamId}/coaches/{uid}`: coach association documents. Only the team owner or admin can change associations. An association document does not grant a coach claim by itself.
 - `teams/{teamId}/members/{uid}`: roster data contains UID, team ID/name, display name, position, jersey number, and timestamps, but no email or phone. Coaches manage roster records; a player can read their own roster record. The `addTeamPlayer` callable validates player role/status and derives the display name.
 - `teams/{teamId}/matches/{matchId}`: match score, status, formation, opponent, and kickoff time. Team members can read; authorized coaches can write.
-- Match `playerStats/{uid}`: bounded match rating/goals/assists/minutes. A player can query their own stats and coaches for the team can manage records.
+- Match `playerStats/{uid}`: bounded match rating/goals/assists/minutes. Players always retain access to their own stats; coaches for the team can manage records; other team members can read when the player chooses `team`; all signed-in users can read when the player chooses `public`. `private` restricts stats to the player and authorized coaches.
 - Match `lineupPlayers/{uid}`: position and starting-player flag. Players can read their own lineup record; coaches can read/manage the team lineup.
 - Match `coachNotes/{noteId}`: private tactical notes readable and writable only by authorized coaches/admins.
 - `teams/{teamId}/scouting/{prospectId}`: prospect data accessible to authorized coaches/admins.

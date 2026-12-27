@@ -90,8 +90,6 @@ class AuthViewModel extends ChangeNotifier {
         phone: phone,
         password: password,
       );
-      // Firebase emits authStateChanges as soon as Auth creates the account,
-      // potentially before its Firestore profile write finishes.
       await retryProfileLoad();
       _successMessage = 'Account created. Your player profile is ready.';
       _finishAction();

@@ -5,8 +5,8 @@ import '../model/user_model.dart';
 
 class AuthRepository {
   AuthRepository({FirebaseAuth? auth, FirebaseFirestore? firestore})
-      : _auth = auth ?? FirebaseAuth.instance,
-        _firestore = firestore ?? FirebaseFirestore.instance;
+    : _auth = auth ?? FirebaseAuth.instance,
+      _firestore = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
@@ -38,11 +38,11 @@ class AuthRepository {
         'phone': phone.trim(),
         'role': UserRole.player.name,
         'status': AccountStatus.active.name,
+        'statsVisibility': 'team',
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (_) {
-      // Avoid leaving an authenticated account with no role-bearing profile.
       if (credential?.user != null) {
         await credential!.user!.delete().catchError((_) {});
       }
@@ -65,9 +65,10 @@ class AuthRepository {
   }
 
   Future<UserModel> getUserProfile(String uid) async {
-    final doc = await _firestore.collection('users').doc(uid).get(
-      const GetOptions(source: Source.server),
-    );
+    final doc = await _firestore
+        .collection('users')
+        .doc(uid)
+        .get(const GetOptions(source: Source.server));
     final data = doc.data();
     if (!doc.exists || data == null) {
       throw const ProfileUnavailableException(
@@ -80,8 +81,8 @@ class AuthRepository {
         final token = await _auth.currentUser?.getIdTokenResult();
         final claims = token?.claims;
         final claimMatchesRole = claims?['role'] == profile.role.name;
-        final adminClaimMatches = profile.role != UserRole.admin
-            || claims?['admin'] == true;
+        final adminClaimMatches =
+            profile.role != UserRole.admin || claims?['admin'] == true;
         if (!claimMatchesRole || !adminClaimMatches) {
           throw const ProfileUnavailableException(
             'Your role has not been authorized by the platform. Contact support.',

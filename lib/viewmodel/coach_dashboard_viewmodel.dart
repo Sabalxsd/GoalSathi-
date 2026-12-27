@@ -7,7 +7,7 @@ import '../repository/team_repository.dart';
 
 class CoachDashboardViewModel extends ChangeNotifier {
   CoachDashboardViewModel({TeamRepository? repository})
-      : _repository = repository ?? TeamRepository();
+    : _repository = repository ?? TeamRepository();
 
   final TeamRepository _repository;
   String? _coachUid;
@@ -17,6 +17,9 @@ class CoachDashboardViewModel extends ChangeNotifier {
   bool get isWorking => _isWorking;
   String? _error;
   String? get error => _error;
+  TeamModel? _teamEditConflict;
+  TeamModel? get teamEditConflict => _teamEditConflict;
+  void clearTeamEditConflict() => _teamEditConflict = null;
   List<TeamModel> _teams = const [];
   List<TeamModel> get teams => _teams;
   TeamModel? _selectedTeam;
@@ -43,24 +46,29 @@ class CoachDashboardViewModel extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
     _teamsSubscription?.cancel();
-    _teamsSubscription = _repository.watchCoachTeams(coachUid).listen(
-      (teams) {
-        _teams = teams;
-        _isLoading = false;
-        if (_selectedTeam == null ||
-            !teams.any((team) => team.id == _selectedTeam!.id)) {
-          _selectTeam(teams.isEmpty ? null : teams.first);
-        } else {
-          _selectedTeam = teams.firstWhere((team) => team.id == _selectedTeam!.id);
-          notifyListeners();
-        }
-      },
-      onError: (_) {
-        _error = 'Could not load your teams. Check your role and connection.';
-        _isLoading = false;
-        notifyListeners();
-      },
-    );
+    _teamsSubscription = _repository
+        .watchCoachTeams(coachUid)
+        .listen(
+          (teams) {
+            _teams = teams;
+            _isLoading = false;
+            if (_selectedTeam == null ||
+                !teams.any((team) => team.id == _selectedTeam!.id)) {
+              _selectTeam(teams.isEmpty ? null : teams.first);
+            } else {
+              _selectedTeam = teams.firstWhere(
+                (team) => team.id == _selectedTeam!.id,
+              );
+              notifyListeners();
+            }
+          },
+          onError: (_) {
+            _error =
+                'Could not load your teams. Check your role and connection.';
+            _isLoading = false;
+            notifyListeners();
+          },
+        );
   }
 
   void _selectTeam(TeamModel? team) {
@@ -75,18 +83,20 @@ class CoachDashboardViewModel extends ChangeNotifier {
     _matchesSubscription?.cancel();
     _prospectsSubscription?.cancel();
     if (team != null) {
-      _membersSubscription = _repository.watchMembers(team.id).listen(
-        (value) { _members = value; notifyListeners(); },
-        onError: (_) => _setError('Could not load team members.'),
-      );
-      _matchesSubscription = _repository.watchMatches(team.id).listen(
-        (value) { _matches = value; notifyListeners(); },
-        onError: (_) => _setError('Could not load match history.'),
-      );
-      _prospectsSubscription = _repository.watchScouting(team.id).listen(
-        (value) { _prospects = value; notifyListeners(); },
-        onError: (_) => _setError('Could not load the scouting list.'),
-      );
+      _membersSubscription = _repository.watchMembers(team.id).listen((value) {
+        _members = value;
+        notifyListeners();
+      }, onError: (_) => _setError('Could not load team members.'));
+      _matchesSubscription = _repository.watchMatches(team.id).listen((value) {
+        _matches = value;
+        notifyListeners();
+      }, onError: (_) => _setError('Could not load match history.'));
+      _prospectsSubscription = _repository.watchScouting(team.id).listen((
+        value,
+      ) {
+        _prospects = value;
+        notifyListeners();
+      }, onError: (_) => _setError('Could not load the scouting list.'));
     }
     notifyListeners();
   }
@@ -99,8 +109,30 @@ class CoachDashboardViewModel extends ChangeNotifier {
   Future<bool> createTeam(String name) async {
     final uid = _coachUid;
     if (uid == null || name.trim().isEmpty) return false;
-    return _run(() async { await _repository.createTeam(uid, name); });
+    return _run(() async {
+      await _repository.createTeam(uid, name);
+    });
   }
+
+  Future<bool> updateTeam({
+    required TeamModel team,
+    required String name,
+    required String visibility,
+    bool overwriteConflict = false,
+  }) async {
+    return _run(
+      () => _repository.updateTeam(
+        team: team,
+        name: name,
+        visibility: visibility,
+        expectedUpdatedAt: team.updatedAt,
+        overwriteConflict: overwriteConflict,
+      ),
+    );
+  }
+
+  Future<bool> archiveTeam(TeamModel team) =>
+      _run(() => _repository.archiveTeam(team));
 
   Future<bool> addMember({
     required String uid,
@@ -109,12 +141,14 @@ class CoachDashboardViewModel extends ChangeNotifier {
   }) async {
     final team = _selectedTeam;
     if (team == null) return false;
-    return _run(() => _repository.addMember(
-      team: team,
-      uid: uid,
-      position: position,
-      jerseyNumber: jerseyNumber,
-    ));
+    return _run(
+      () => _repository.addMember(
+        team: team,
+        uid: uid,
+        position: position,
+        jerseyNumber: jerseyNumber,
+      ),
+    );
   }
 
   Future<bool> removeMember(TeamMemberModel member) =>
@@ -123,9 +157,13 @@ class CoachDashboardViewModel extends ChangeNotifier {
   Future<bool> createMatch(String opponent, DateTime kickoffAt) async {
     final team = _selectedTeam;
     if (team == null) return false;
-    return _run(() => _repository.createMatch(
-      team: team, opponent: opponent, kickoffAt: kickoffAt,
-    ));
+    return _run(
+      () => _repository.createMatch(
+        team: team,
+        opponent: opponent,
+        kickoffAt: kickoffAt,
+      ),
+    );
   }
 
   Future<bool> saveMatch({
@@ -165,20 +203,21 @@ class CoachDashboardViewModel extends ChangeNotifier {
   }) async {
     final team = _selectedTeam;
     if (team == null) return false;
-    return _run(() => _repository.addProspect(
-      teamId: team.id,
-      fullName: fullName,
-      age: age,
-      position: position,
-      rating: rating,
-      notes: notes,
-    ));
+    return _run(
+      () => _repository.addProspect(
+        teamId: team.id,
+        fullName: fullName,
+        age: age,
+        position: position,
+        rating: rating,
+        notes: notes,
+      ),
+    );
   }
 
-  Future<bool> toggleWatchlist(ScoutingProspect prospect) =>
-      _run(() => _repository.updateProspectWatchlist(
-        _selectedTeam!.id, prospect,
-      ));
+  Future<bool> toggleWatchlist(ScoutingProspect prospect) => _run(
+    () => _repository.updateProspectWatchlist(_selectedTeam!.id, prospect),
+  );
 
   Future<bool> removeProspect(String prospectId) =>
       _run(() => _repository.removeProspect(_selectedTeam!.id, prospectId));
@@ -189,10 +228,12 @@ class CoachDashboardViewModel extends ChangeNotifier {
     _lineupMatchId = match.id;
     _lineup = const [];
     _lineupSubscription?.cancel();
-    _lineupSubscription = _repository.watchLineup(team.id, match.id).listen(
-      (value) { _lineup = value; notifyListeners(); },
-      onError: (_) => _setError('Could not load the tactical lineup.'),
-    );
+    _lineupSubscription = _repository.watchLineup(team.id, match.id).listen((
+      value,
+    ) {
+      _lineup = value;
+      notifyListeners();
+    }, onError: (_) => _setError('Could not load the tactical lineup.'));
     notifyListeners();
   }
 
@@ -204,13 +245,15 @@ class CoachDashboardViewModel extends ChangeNotifier {
   }) async {
     final team = _selectedTeam;
     if (team == null) return false;
-    return _run(() => _repository.setLineupPlayer(
-      team: team,
-      match: match,
-      player: player,
-      position: position,
-      starter: starter,
-    ));
+    return _run(
+      () => _repository.setLineupPlayer(
+        team: team,
+        match: match,
+        player: player,
+        position: position,
+        starter: starter,
+      ),
+    );
   }
 
   Future<bool> removeLineupPlayer(String matchId, String uid) async {
@@ -229,15 +272,17 @@ class CoachDashboardViewModel extends ChangeNotifier {
   }) async {
     final team = _selectedTeam;
     if (team == null) return false;
-    return _run(() => _repository.setPlayerStats(
-      team: team,
-      match: match,
-      player: player,
-      rating: rating,
-      goals: goals,
-      assists: assists,
-      minutes: minutes,
-    ));
+    return _run(
+      () => _repository.setPlayerStats(
+        team: team,
+        match: match,
+        player: player,
+        rating: rating,
+        goals: goals,
+        assists: assists,
+        minutes: minutes,
+      ),
+    );
   }
 
   Future<bool> _run(Future<void> Function() operation) async {
@@ -246,9 +291,22 @@ class CoachDashboardViewModel extends ChangeNotifier {
     notifyListeners();
     try {
       await operation();
+      _teamEditConflict = null;
       return true;
     } catch (error) {
-      _error = 'That change could not be saved. Check the account’s team access and try again.';
+      if (error is TeamEditConflictException) {
+        _teamEditConflict = TeamModel(
+          id: _selectedTeam?.id ?? '',
+          name: error.latestName,
+          ownerCoachUid: _selectedTeam?.ownerCoachUid ?? _coachUid ?? '',
+          visibility: error.latestVisibility,
+          updatedAt: error.latestUpdatedAt,
+          isArchived: _selectedTeam?.isArchived ?? false,
+        );
+      }
+      _error = error is TeamEditConflictException
+          ? 'Another coach changed this team while you were editing.'
+          : 'That change could not be saved. Check the account’s team access and try again.';
       return false;
     } finally {
       _isWorking = false;

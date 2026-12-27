@@ -43,7 +43,7 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'uid', 'firstName', 'lastName', 'email', 'phone',
-          'role', 'status', 'createdAt', 'updatedAt'
+          'role', 'status', 'statsVisibility', 'createdAt', 'updatedAt'
         ])
         && data.uid is string && data.uid == uid
         && data.firstName is string && data.firstName.size() > 0 && data.firstName.size() <= 80
@@ -53,6 +53,7 @@ service cloud.firestore {
         && data.phone is string && data.phone.matches('^\\+?[0-9][0-9 -]{5,23}$')
         && data.role in ['player', 'coach', 'admin']
         && data.status in ['active', 'suspended']
+        && (!('statsVisibility' in data) || data.statsVisibility in ['private', 'team', 'public'])
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -66,7 +67,7 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['firstName', 'lastName', 'phone', 'updatedAt']);
+          .hasOnly(['firstName', 'lastName', 'phone', 'statsVisibility', 'updatedAt']);
     }
 
     function teamExists(teamId) {
@@ -107,12 +108,14 @@ service cloud.firestore {
           'name', 'ownerCoachUid', 'visibility', 'createdAt', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'name', 'ownerCoachUid', 'visibility', 'createdAt', 'updatedAt'
+          'name', 'ownerCoachUid', 'visibility', 'isArchived', 'archivedAt', 'createdAt', 'updatedAt'
         ])
         && data.name is string && data.name.size() > 0 && data.name.size() <= 80
         && data.ownerCoachUid is string && data.ownerCoachUid.size() >= 20
         && data.ownerCoachUid.size() <= 128
         && data.visibility in ['private', 'members']
+        && (!('isArchived' in data) || data.isArchived is bool)
+        && (!('archivedAt' in data) || data.archivedAt is timestamp)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -123,7 +126,17 @@ service cloud.firestore {
         && request.resource.data.createdAt == resource.data.createdAt
         && request.resource.data.updatedAt == request.time
         && request.resource.data.diff(resource.data).affectedKeys()
-          .hasOnly(['name', 'visibility', 'updatedAt']);
+          .hasOnly(['name', 'visibility', 'isArchived', 'archivedAt', 'updatedAt']);
+    }
+
+    function canReadPlayerStats(uid, teamId) {
+      return isAdmin() || isTeamCoach(teamId)
+        || (isSelf(uid) && activeAccount())
+        || (activeAccount() && isTeamMember(teamId)
+          && (!('statsVisibility' in get(/databases/$(database)/documents/users/$(uid)).data)
+            || get(/databases/$(database)/documents/users/$(uid)).data.statsVisibility == 'team'))
+        || (activeAccount()
+          && get(/databases/$(database)/documents/users/$(uid)).data.statsVisibility == 'public');
     }
 
     function validCoachLink(data, uid) {
@@ -335,11 +348,7 @@ service cloud.firestore {
         allow delete: if isTeamCoach(teamId);
 
         match /playerStats/{uid} {
-          allow get: if isAdmin() || isTeamCoach(teamId)
-            || (isSelf(uid) && isTeamMember(teamId));
-          allow list: if isAdmin() || isTeamCoach(teamId)
-            || (activeAccount() && resource.data.uid == request.auth.uid
-              && isTeamMember(teamId));
+          allow get, list: if canReadPlayerStats(uid, teamId);
           allow create: if isTeamCoach(teamId)
             && isRosterPlayer(teamId, uid)
             && validPlayerStat(request.resource.data, uid, teamId, matchId)

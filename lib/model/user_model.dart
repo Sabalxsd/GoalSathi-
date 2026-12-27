@@ -36,6 +36,7 @@ class UserModel {
     required this.status,
     this.createdAt,
     this.updatedAt,
+    this.statsVisibility = 'team',
   });
 
   final String uid;
@@ -47,13 +48,16 @@ class UserModel {
   final AccountStatus status;
   final DateTime? createdAt;
   final DateTime? updatedAt;
+  final String statsVisibility;
 
   String get fullName => '$firstName $lastName'.trim();
 
   factory UserModel.fromMap(Map<String, dynamic> map, String docId) {
     final uid = map['uid'];
     if (uid != docId) {
-      throw const FormatException('Profile UID does not match its document ID.');
+      throw const FormatException(
+        'Profile UID does not match its document ID.',
+      );
     }
     return UserModel(
       uid: docId,
@@ -65,6 +69,7 @@ class UserModel {
       status: AccountStatus.parse(map['status']),
       createdAt: _date(map['createdAt']),
       updatedAt: _date(map['updatedAt']),
+      statsVisibility: map['statsVisibility'] as String? ?? 'team',
     );
   }
 

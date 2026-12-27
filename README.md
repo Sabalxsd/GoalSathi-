@@ -8,7 +8,8 @@ Goal Sathi is a Flutter football app backed by Firebase Authentication, Cloud Fi
 - New accounts receive the player role by default.
 - Auth state restoration and profile validation before dashboard routing.
 - Player dashboard with personal match ratings, goals, assists, minutes, and average rating when coaches have recorded match data.
-- Coach dashboard for owner-managed teams, roster management, match schedules/results, formations, player ratings, and scouting watchlists.
+- Coach dashboard for owner-managed teams, roster management, match schedules/results, formations, player ratings, scouting watchlists, team summaries, team editing, and soft archiving.
+- Player statistics privacy controls: private (player and coaches), team (team members and coaches), or public to signed-in users.
 - Admin overview and user search, role assignment, and account suspension/reactivation through callable backend operations.
 - Firestore rules that scope access by UID, active account, role claims, team ownership, and team membership.
 - Goal Sathi dark-green and coral visual style. The HTML mockup is a design reference; it is not loaded by the Flutter app.
@@ -84,7 +85,7 @@ docs/
 - Admin user list/search currently returns at most the first 100 records. The dashboard filters that returned page locally.
 - The admin dashboard has user role/status operations and overview counts. Team moderation and reported-content review screens are not connected yet.
 - Coach team queries currently list teams owned by the signed-in coach. The rules and backend also recognize coach associations, but associated-team discovery is not wired into the list query.
-- Player match statistics appear only after a coach records them. Profile picture upload, player profile editing, notifications, and privacy-setting controls are not implemented.
+- Player match statistics appear only after a coach records them. Profile picture upload, player profile editing, and notifications are not implemented.
 - Existing widget tests are a smoke test; they do not exercise Firebase Authentication, Firestore rules, or callable functions end to end.
 - Web, desktop, and release signing are not configured.
 

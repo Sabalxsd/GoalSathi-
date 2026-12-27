@@ -5,7 +5,7 @@ import '../repository/team_repository.dart';
 
 class PlayerDashboardViewModel extends ChangeNotifier {
   PlayerDashboardViewModel({TeamRepository? repository})
-      : _repository = repository ?? TeamRepository();
+    : _repository = repository ?? TeamRepository();
 
   final TeamRepository _repository;
   String? _loadedUid;
@@ -13,6 +13,28 @@ class PlayerDashboardViewModel extends ChangeNotifier {
   bool get isLoading => _isLoading;
   String? _error;
   String? get error => _error;
+  String _statsVisibility = 'team';
+  String get statsVisibility => _statsVisibility;
+  void initializeStatsVisibility(String visibility) {
+    if (['private', 'team', 'public'].contains(visibility)) {
+      _statsVisibility = visibility;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> setStatsVisibility(String uid, String visibility) async {
+    try {
+      await _repository.updateStatsVisibility(uid, visibility);
+      _statsVisibility = visibility;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      _error = 'Privacy setting could not be saved. Please try again.';
+      notifyListeners();
+      return false;
+    }
+  }
+
   List<PlayerMatchStat> _matches = const [];
   List<PlayerMatchStat> get matches => _matches;
 
@@ -22,8 +44,9 @@ class PlayerDashboardViewModel extends ChangeNotifier {
   double get averageRating => _matches.isEmpty
       ? 0
       : _matches.fold<double>(0, (total, item) => total + item.rating) /
-          _matches.length;
-  List<String> get teamNames => _matches.map((item) => item.teamName).toSet().toList();
+            _matches.length;
+  List<String> get teamNames =>
+      _matches.map((item) => item.teamName).toSet().toList();
 
   Future<void> load(String uid) async {
     if (_loadedUid == uid) return;
@@ -34,7 +57,8 @@ class PlayerDashboardViewModel extends ChangeNotifier {
     try {
       _matches = await _repository.getPlayerStats(uid);
     } catch (_) {
-      _error = 'Performance records could not be loaded. Check your connection.';
+      _error =
+          'Performance records could not be loaded. Check your connection.';
     } finally {
       _isLoading = false;
       notifyListeners();

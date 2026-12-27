@@ -14,11 +14,11 @@ New self-registrations are always active players. Users do not select a role dur
 
 Implemented workflows include:
 
-- Player: profile summary and personal match statistics entered by a coach.
-- Coach: owner-managed teams, roster add/remove, match scheduling/results, formations, lineups, player ratings, and scouting watchlists.
+- Player: profile summary, personal match statistics entered by a coach, and configurable statistics visibility (`private`, `team`, or `public`).
+- Coach: owner-managed teams, roster add/remove, match scheduling/results, formations, lineups, player ratings, scouting watchlists, team summaries, team editing, soft archiving, and conflict-aware edits.
 - Admin: platform counts, a user list (up to 100 results), local search, role changes, and account status changes through callable functions.
 
-Some dashboard areas remain informational or unconnected. In particular, admin team moderation/reports, player profile editing and picture upload, notifications, privacy settings, and discovery of teams where a coach is an associate rather than owner are not implemented.
+Some dashboard areas remain informational or unconnected. In particular, admin team moderation/reports, player profile editing and picture upload, notifications, and discovery of teams where a coach is an associate rather than owner are not implemented.
 
 ## 2. Architecture
 
@@ -80,13 +80,14 @@ Fields:
 | `email`, `phone` | string | Private contact fields |
 | `role` | string | `player`, `coach`, or `admin` |
 | `status` | string | `active` or `suspended` |
+| `statsVisibility` | string | Optional `private`, `team`, or `public`; older profiles default to `team` |
 | `createdAt`, `updatedAt` | timestamp | Server timestamps |
 
-A user may read their own profile and edit first name, last name, and phone. The client cannot change email, role, status, UID, or creation time. Admin screens obtain other users' contact data through a callable function, not a broad Firestore read.
+A user may read their own profile and edit first name, last name, phone, and `statsVisibility`. The client cannot change email, role, status, UID, or creation time. Admin screens obtain other users' contact data through a callable function, not a broad Firestore read.
 
 ### `teams/{teamId}`
 
-Fields: `name`, `ownerCoachUid`, `visibility` (`private` or `members`), `createdAt`, and `updatedAt`.
+Fields: `name`, `ownerCoachUid`, `visibility` (`private` or `members`), optional `isArchived`/`archivedAt`, `createdAt`, and `updatedAt`.
 
 Related subcollections:
 
@@ -181,7 +182,7 @@ The current Flutter test suite is a smoke/widget test. It does not validate real
 - Admin search is limited to the first 100 results; pagination is not implemented.
 - Admin team management, report moderation, and audit-log viewing are not connected to screens.
 - Coach's live team list includes teams where the account is the owner; associated-coach discovery needs a query/workflow.
-- Player profile picture, position editing, team settings, alerts, and privacy controls are not implemented.
+- Player profile picture, position editing, and alerts are not implemented. Team settings, archive, edit-conflict handling, and statistics visibility are implemented in the coach/player dashboards.
 - Some settings and empty states are explanatory placeholders.
 - Web/desktop Firebase options and release signing are not configured.
 - Review Firestore rules and run emulator tests before production launch.
