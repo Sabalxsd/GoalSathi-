@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../viewmodel/auth_viewmodel.dart';
 import '../authentication/widgets/sign_up.dart';
+import '../match_rating/team_match_rating_screen.dart';
+import '../match_record/record_match_score_screen.dart';
 import '../player_compare/compare_players_screen.dart';
 import '../team_management/search_add_player_screen.dart';
 
@@ -126,7 +128,26 @@ class DashboardScreen extends StatelessWidget {
               ),
               const SizedBox(height: 16),
 
-              // Feature Card 1: Compare Players
+              // Feature 1: Record Match Score & Upload Sync (Req 2.10 & 4.4)
+              _FeatureCard(
+                title: 'Record Match Score & Upload Sync',
+                subtitle: 'Req 2.10 & 4.4: Record scores & view pending upload entries',
+                icon: Icons.cloud_upload,
+                accentColor: Colors.amber,
+                cardBg: cardBg,
+                creamText: creamText,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const RecordMatchScoreScreen(),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 14),
+
+              // Feature Card 2: Compare Players
               _FeatureCard(
                 title: 'Compare Two Players',
                 subtitle: 'Compare stats, pace, shooting, & performance side-by-side',
@@ -145,7 +166,7 @@ class DashboardScreen extends StatelessWidget {
               ),
               const SizedBox(height: 14),
 
-              // Feature Card 2: Search & Add Player to Team
+              // Feature Card 3: Search & Add Player to Team
               _FeatureCard(
                 title: 'Search & Add Player to Team',
                 subtitle: 'Filter squad candidates by position & manage team roster',
@@ -158,6 +179,25 @@ class DashboardScreen extends StatelessWidget {
                     context,
                     MaterialPageRoute(
                       builder: (_) => const SearchAddPlayerScreen(),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(height: 14),
+
+              // Feature Card 4: Team Rating per Match
+              _FeatureCard(
+                title: 'Team Rating per Match',
+                subtitle: 'Track team performance & average player ratings per match',
+                icon: Icons.insights,
+                accentColor: Colors.lightBlueAccent,
+                cardBg: cardBg,
+                creamText: creamText,
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const TeamMatchRatingScreen(),
                     ),
                   );
                 },
