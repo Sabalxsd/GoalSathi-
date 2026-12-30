@@ -269,6 +269,8 @@ class TeamRepository {
     required int goals,
     required int assists,
     required int minutes,
+    int yellowCards = 0,
+    int redCards = 0,
   }) async {
     final ref = _firestore.collection('teams').doc(team.id)
         .collection('matches').doc(match.id)
@@ -284,6 +286,8 @@ class TeamRepository {
       'goals': goals,
       'assists': assists,
       'minutes': minutes,
+      'yellowCards': yellowCards,
+      'redCards': redCards,
       'createdAt': old.exists ? old.data()!['createdAt'] : FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     };

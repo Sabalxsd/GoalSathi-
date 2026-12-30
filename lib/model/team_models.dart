@@ -136,6 +136,8 @@ class PlayerMatchStat {
     required this.goals,
     required this.assists,
     required this.minutes,
+    required this.yellowCards,
+    required this.redCards,
   });
 
   final String uid;
@@ -147,6 +149,8 @@ class PlayerMatchStat {
   final int goals;
   final int assists;
   final int minutes;
+  final int yellowCards;
+  final int redCards;
 
   factory PlayerMatchStat.fromMap(Map<String, dynamic> data) {
     return PlayerMatchStat(
@@ -156,9 +160,11 @@ class PlayerMatchStat {
       matchId: data['matchId'] as String? ?? '',
       matchDate: _asDate(data['matchDate']),
       rating: (data['rating'] as num?)?.toDouble() ?? 0,
-      goals: data['goals'] as int? ?? 0,
-      assists: data['assists'] as int? ?? 0,
-      minutes: data['minutes'] as int? ?? 0,
+      goals: (data['goals'] as num?)?.toInt() ?? 0,
+      assists: (data['assists'] as num?)?.toInt() ?? 0,
+      minutes: (data['minutes'] as num?)?.toInt() ?? 0,
+      yellowCards: (data['yellowCards'] as num?)?.toInt() ?? 0,
+      redCards: (data['redCards'] as num?)?.toInt() ?? 0,
     );
   }
 }

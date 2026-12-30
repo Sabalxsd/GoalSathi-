@@ -88,12 +88,14 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
     final goalsController = TextEditingController(text: stat.goals.toString());
     final assistsController = TextEditingController(text: stat.assists.toString());
     final minutesController = TextEditingController(text: stat.minutes.toString());
+    final yellowController = TextEditingController(text: stat.yellowCards.toString());
+    final redController = TextEditingController(text: stat.redCards.toString());
 
     final updated = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         backgroundColor: const Color(0xFF102319),
-        title: const Text('Edit Match Stat', style: TextStyle(color: _cream)),
+        title: const Text('Edit Match Stat & Cards', style: TextStyle(color: _cream)),
         content: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -122,6 +124,18 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
                 style: const TextStyle(color: _cream),
                 decoration: const InputDecoration(labelText: 'Minutes Played', labelStyle: TextStyle(color: _coralLight)),
               ),
+              TextField(
+                controller: yellowController,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(color: _cream),
+                decoration: const InputDecoration(labelText: 'Yellow Cards', labelStyle: TextStyle(color: _coralLight)),
+              ),
+              TextField(
+                controller: redController,
+                keyboardType: TextInputType.number,
+                style: const TextStyle(color: _cream),
+                decoration: const InputDecoration(labelText: 'Red Cards', labelStyle: TextStyle(color: _coralLight)),
+              ),
             ],
           ),
         ),
@@ -145,6 +159,8 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
         final newGoals = int.tryParse(goalsController.text) ?? stat.goals;
         final newAssists = int.tryParse(assistsController.text) ?? stat.assists;
         final newMinutes = int.tryParse(minutesController.text) ?? stat.minutes;
+        final newYellows = int.tryParse(yellowController.text) ?? stat.yellowCards;
+        final newReds = int.tryParse(redController.text) ?? stat.redCards;
 
         await _teamRepository.setPlayerStats(
           team: TeamModel(id: stat.teamId, name: stat.teamName, ownerCoachUid: '', visibility: 'private', inviteCode: ''),
@@ -154,6 +170,8 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
           goals: newGoals,
           assists: newAssists,
           minutes: newMinutes,
+          yellowCards: newYellows,
+          redCards: newReds,
         );
 
         _refreshStats();
@@ -212,12 +230,16 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
           int totalMinutes = 0;
           int totalGoals = 0;
           int totalAssists = 0;
+          int totalYellows = 0;
+          int totalReds = 0;
           double totalRating = 0;
 
           for (final s in stats) {
             totalMinutes += s.minutes;
             totalGoals += s.goals;
             totalAssists += s.assists;
+            totalYellows += s.yellowCards;
+            totalReds += s.redCards;
             totalRating += s.rating;
           }
 
@@ -232,7 +254,7 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              _buildSeasonRatingCard(seasonAvgRating, appearances, totalGoals, totalAssists),
+              _buildSeasonRatingCard(seasonAvgRating, appearances, totalGoals, totalAssists, totalYellows, totalReds),
               const SizedBox(height: 24),
               _buildSectionTitle('Per-90 Performance Metrics'),
               const SizedBox(height: 12),
@@ -260,17 +282,17 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
                 children: [
                   Expanded(
                     child: _buildMetricCard(
-                      label: 'Avg Rating',
-                      value: seasonAvgRating.toStringAsFixed(1),
-                      icon: Icons.star_rate_rounded,
+                      label: 'Yellow Cards',
+                      value: '$totalYellows',
+                      icon: Icons.style,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildMetricCard(
-                      label: 'Mins Played',
-                      value: '$totalMinutes\'',
-                      icon: Icons.timer_outlined,
+                      label: 'Red Cards',
+                      value: '$totalReds',
+                      icon: Icons.style,
                     ),
                   ),
                 ],
@@ -286,7 +308,7 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
     );
   }
 
-  Widget _buildSeasonRatingCard(double avgRating, int appearances, int goals, int assists) {
+  Widget _buildSeasonRatingCard(double avgRating, int appearances, int goals, int assists, int yellows, int reds) {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
@@ -363,9 +385,11 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             children: [
-              _buildSeasonStatItem('Appearances', '$appearances'),
+              _buildSeasonStatItem('Apps', '$appearances'),
               _buildSeasonStatItem('Goals', '$goals'),
               _buildSeasonStatItem('Assists', '$assists'),
+              _buildSeasonStatItem('Yellows', '$yellows'),
+              _buildSeasonStatItem('Reds', '$reds'),
             ],
           ),
         ],
@@ -380,7 +404,7 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
           value,
           style: const TextStyle(
             color: _cream,
-            fontSize: 18,
+            fontSize: 16,
             fontWeight: FontWeight.w800,
           ),
         ),
@@ -389,7 +413,7 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
           label,
           style: TextStyle(
             color: _cream.withValues(alpha: 0.6),
-            fontSize: 12,
+            fontSize: 11,
             fontWeight: FontWeight.w600,
           ),
         ),
@@ -491,6 +515,14 @@ class _PlayerStatsAndFormScreenState extends State<PlayerStatsAndFormScreen> {
           ),
           Row(
             children: [
+              if (stat.yellowCards > 0) ...[
+                _badge('${stat.yellowCards}🟨', Colors.amber),
+                const SizedBox(width: 4),
+              ],
+              if (stat.redCards > 0) ...[
+                _badge('${stat.redCards}🟥', _coral),
+                const SizedBox(width: 4),
+              ],
               _badge('${stat.goals}G', _coral),
               const SizedBox(width: 4),
               _badge('${stat.assists}A', _forestLight),

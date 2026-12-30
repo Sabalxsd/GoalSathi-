@@ -226,6 +226,8 @@ class CoachDashboardViewModel extends ChangeNotifier {
     required int goals,
     required int assists,
     required int minutes,
+    int yellowCards = 0,
+    int redCards = 0,
   }) async {
     final team = _selectedTeam;
     if (team == null) return false;
@@ -237,6 +239,8 @@ class CoachDashboardViewModel extends ChangeNotifier {
       goals: goals,
       assists: assists,
       minutes: minutes,
+      yellowCards: yellowCards,
+      redCards: redCards,
     ));
   }
 
