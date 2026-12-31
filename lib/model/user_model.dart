@@ -34,6 +34,8 @@ class UserModel {
     required this.phone,
     required this.role,
     required this.status,
+    this.jerseyNumber,
+    this.preferredFoot,
     this.createdAt,
     this.updatedAt,
   });
@@ -45,6 +47,8 @@ class UserModel {
   final String phone;
   final UserRole role;
   final AccountStatus status;
+  final int? jerseyNumber; // Feature 1.10: Jersey number
+  final String? preferredFoot; // Feature 1.10: Preferred foot ('Right', 'Left', 'Both')
   final DateTime? createdAt;
   final DateTime? updatedAt;
 
@@ -63,6 +67,8 @@ class UserModel {
       phone: map['phone'] as String? ?? '',
       role: UserRole.parse(map['role']),
       status: AccountStatus.parse(map['status']),
+      jerseyNumber: map['jerseyNumber'] as int?,
+      preferredFoot: map['preferredFoot'] as String? ?? 'Right',
       createdAt: _date(map['createdAt']),
       updatedAt: _date(map['updatedAt']),
     );

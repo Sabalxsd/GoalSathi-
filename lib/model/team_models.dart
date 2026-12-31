@@ -37,6 +37,7 @@ class TeamMemberModel {
     required this.fullName,
     this.position,
     this.jerseyNumber,
+    this.preferredFoot,
   });
 
   final String uid;
@@ -45,6 +46,7 @@ class TeamMemberModel {
   final String fullName;
   final String? position;
   final int? jerseyNumber;
+  final String? preferredFoot; // Feature 1.10: Preferred foot ('Right', 'Left', 'Both')
 
   factory TeamMemberModel.fromSnapshot(
     QueryDocumentSnapshot<Map<String, dynamic>> snapshot,
@@ -57,6 +59,7 @@ class TeamMemberModel {
       fullName: data['fullName'] as String? ?? '',
       position: data['position'] as String?,
       jerseyNumber: data['jerseyNumber'] as int?,
+      preferredFoot: data['preferredFoot'] as String? ?? 'Right',
     );
   }
 }
@@ -71,6 +74,8 @@ class MatchModel {
     required this.goalsFor,
     required this.goalsAgainst,
     required this.formation,
+    this.notes,
+    this.tournamentName,
   });
 
   final String id;
@@ -81,6 +86,8 @@ class MatchModel {
   final int goalsFor;
   final int goalsAgainst;
   final String formation;
+  final String? notes; // Feature 2.14: Post-match tactical notes
+  final String? tournamentName; // Feature 2.15: Tournament tag
 
   factory MatchModel.fromSnapshot(
     QueryDocumentSnapshot<Map<String, dynamic>> snapshot,
@@ -95,6 +102,8 @@ class MatchModel {
       goalsFor: data['goalsFor'] as int? ?? 0,
       goalsAgainst: data['goalsAgainst'] as int? ?? 0,
       formation: data['formation'] as String? ?? '4-3-3',
+      notes: data['notes'] as String?,
+      tournamentName: data['tournamentName'] as String? ?? 'League Match',
     );
   }
 }

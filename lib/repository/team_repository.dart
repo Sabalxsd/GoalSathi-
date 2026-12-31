@@ -43,12 +43,14 @@ class TeamRepository {
     required String uid,
     required String position,
     required int jerseyNumber,
+    String preferredFoot = 'Right',
   }) async {
     await _functions.httpsCallable('addTeamPlayer').call({
       'teamId': team.id,
       'uid': uid.trim(),
       'position': position.trim(),
       'jerseyNumber': jerseyNumber,
+      'preferredFoot': preferredFoot,
     });
   }
 
@@ -68,6 +70,7 @@ class TeamRepository {
     required TeamModel team,
     required String opponent,
     required DateTime kickoffAt,
+    String tournamentName = 'League Match',
   }) async {
     await _firestore.collection('teams').doc(team.id).collection('matches').add({
       'teamId': team.id,
@@ -77,6 +80,8 @@ class TeamRepository {
       'goalsFor': 0,
       'goalsAgainst': 0,
       'formation': '4-3-3',
+      'tournamentName': tournamentName.trim(),
+      'notes': '',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
@@ -87,6 +92,8 @@ class TeamRepository {
     required int goalsFor,
     required int goalsAgainst,
     required String formation,
+    String? notes,
+    String? tournamentName,
   }) {
     return _firestore.collection('teams').doc(match.teamId)
         .collection('matches').doc(match.id).update({
@@ -94,6 +101,8 @@ class TeamRepository {
       'goalsFor': goalsFor,
       'goalsAgainst': goalsAgainst,
       'formation': formation,
+      'notes': notes,
+      'tournamentName': tournamentName,
       'updatedAt': FieldValue.serverTimestamp(),
     });
   }

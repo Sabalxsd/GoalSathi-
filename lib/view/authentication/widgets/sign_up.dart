@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../../viewmodel/auth_viewmodel.dart';
+import '../../widgets/language_switcher.dart';
 
 /// Mobile Goal Sathi authentication page connected to Firebase via AuthViewModel (MVVM Architecture).
 class SignInPage extends StatefulWidget {
@@ -464,16 +465,19 @@ class _SignInPageState extends State<SignInPage> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: IconButton(
-                          tooltip: _lightMode ? 'Dark mode' : 'Light mode',
-                          onPressed: () => setState(() => _lightMode = !_lightMode),
-                          icon: Icon(
-                            _lightMode ? Icons.dark_mode : Icons.light_mode,
-                            color: _foreground,
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const LanguageSwitcherButton(compact: true),
+                          IconButton(
+                            tooltip: _lightMode ? 'Dark mode' : 'Light mode',
+                            onPressed: () => setState(() => _lightMode = !_lightMode),
+                            icon: Icon(
+                              _lightMode ? Icons.dark_mode : Icons.light_mode,
+                              color: _foreground,
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                       const SizedBox(height: 2),
                       Image.asset(

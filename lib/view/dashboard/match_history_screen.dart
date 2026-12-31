@@ -8,6 +8,8 @@ import '../widgets/app_loading_indicator.dart';
 import 'dashboard_components.dart';
 
 /// Feature 2.11: View Match History
+/// Feature 2.14: Post-match notes
+/// Feature 2.15: Tournament tagging
 class MatchHistoryScreen extends StatefulWidget {
   final String? teamId;
 
@@ -58,7 +60,6 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
     final coachVM = context.watch<CoachDashboardViewModel>();
     final playerVM = context.watch<PlayerDashboardViewModel>();
 
-    // Combine matches from coach or player viewmodel
     List<MatchModel> rawMatches = [];
     if (coachVM.matches.isNotEmpty) {
       rawMatches = coachVM.matches;
@@ -73,18 +74,19 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                 goalsFor: stat.goals,
                 goalsAgainst: 0,
                 formation: '4-3-3',
+                tournamentName: 'League Match',
               ))
           .toList();
     }
 
-    // Filter by status & search
     final filteredMatches = rawMatches.where((m) {
       final matchesStatus = _filterStatus == 'All' ||
           (_filterStatus == 'Completed' && m.status == 'completed') ||
           (_filterStatus == 'Upcoming' && m.status != 'completed');
 
       final matchesSearch = _searchQuery.isEmpty ||
-          m.opponent.toLowerCase().contains(_searchQuery.toLowerCase());
+          m.opponent.toLowerCase().contains(_searchQuery.toLowerCase()) ||
+          (m.tournamentName?.toLowerCase().contains(_searchQuery.toLowerCase()) ?? false);
 
       return matchesStatus && matchesSearch;
     }).toList();
@@ -109,13 +111,12 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Search Input
               TextField(
                 controller: _searchController,
                 style: const TextStyle(color: _cream),
                 onChanged: (val) => setState(() => _searchQuery = val.trim()),
                 decoration: InputDecoration(
-                  hintText: 'Search match by opponent...',
+                  hintText: 'Search match by opponent or tournament...',
                   hintStyle: TextStyle(color: _cream.withValues(alpha: .5)),
                   prefixIcon: const Icon(Icons.search, color: _coralLight),
                   filled: true,
@@ -134,7 +135,6 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
 
               const SizedBox(height: 14),
 
-              // Status Filter Chips
               Row(
                 children: ['All', 'Completed', 'Upcoming'].map((status) {
                   final isSelected = _filterStatus == status;
@@ -161,7 +161,6 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
 
               const SizedBox(height: 16),
 
-              // Match Count & Overview Header
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -186,7 +185,6 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
 
               const SizedBox(height: 12),
 
-              // Match List View
               Expanded(
                 child: coachVM.isLoading || playerVM.isLoading
                     ? const Center(child: AppLoadingIndicator(width: 80, height: 80))
@@ -214,7 +212,6 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                                   padding: const EdgeInsets.all(16),
                                   child: Row(
                                     children: [
-                                      // Result badge
                                       Container(
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 12,
@@ -236,18 +233,43 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
 
                                       const SizedBox(width: 14),
 
-                                      // Match Info
                                       Expanded(
                                         child: Column(
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Text(
-                                              'vs ${match.opponent}',
-                                              style: const TextStyle(
-                                                color: _cream,
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 16,
-                                              ),
+                                            Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Text(
+                                                    'vs ${match.opponent}',
+                                                    style: const TextStyle(
+                                                      color: _cream,
+                                                      fontWeight: FontWeight.bold,
+                                                      fontSize: 16,
+                                                    ),
+                                                  ),
+                                                ),
+                                                if (match.tournamentName != null &&
+                                                    match.tournamentName!.isNotEmpty)
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 2,
+                                                    ),
+                                                    decoration: BoxDecoration(
+                                                      color: _coral.withValues(alpha: .2),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                    ),
+                                                    child: Text(
+                                                      '🏆 ${match.tournamentName}',
+                                                      style: const TextStyle(
+                                                        color: _coralLight,
+                                                        fontSize: 11,
+                                                        fontWeight: FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                  ),
+                                              ],
                                             ),
                                             const SizedBox(height: 4),
                                             Text(
@@ -257,12 +279,23 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                                                 fontSize: 13,
                                               ),
                                             ),
+                                            if (match.notes != null && match.notes!.isNotEmpty) ...[
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                '📝 Notes: ${match.notes}',
+                                                style: TextStyle(
+                                                  color: _cream.withValues(alpha: .8),
+                                                  fontSize: 12,
+                                                  fontStyle: FontStyle.italic,
+                                                ),
+                                              ),
+                                            ],
                                           ],
                                         ),
                                       ),
 
-                                      // Scoreline
-                                      if (match.status == 'completed')
+                                      if (match.status == 'completed') ...[
+                                        const SizedBox(width: 8),
                                         Container(
                                           padding: const EdgeInsets.symmetric(
                                             horizontal: 12,
@@ -284,6 +317,7 @@ class _MatchHistoryScreenState extends State<MatchHistoryScreen> {
                                             ),
                                           ),
                                         ),
+                                      ],
                                     ],
                                   ),
                                 ),

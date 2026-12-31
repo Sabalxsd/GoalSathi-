@@ -106,6 +106,7 @@ class CoachDashboardViewModel extends ChangeNotifier {
     required String uid,
     required String position,
     required int jerseyNumber,
+    String preferredFoot = 'Right',
   }) async {
     final team = _selectedTeam;
     if (team == null) return false;
@@ -114,17 +115,25 @@ class CoachDashboardViewModel extends ChangeNotifier {
       uid: uid,
       position: position,
       jerseyNumber: jerseyNumber,
+      preferredFoot: preferredFoot,
     ));
   }
 
   Future<bool> removeMember(TeamMemberModel member) =>
       _run(() => _repository.removeMember(member));
 
-  Future<bool> createMatch(String opponent, DateTime kickoffAt) async {
+  Future<bool> createMatch(
+    String opponent,
+    DateTime kickoffAt, {
+    String tournamentName = 'League Match',
+  }) async {
     final team = _selectedTeam;
     if (team == null) return false;
     return _run(() => _repository.createMatch(
-      team: team, opponent: opponent, kickoffAt: kickoffAt,
+      team: team,
+      opponent: opponent,
+      kickoffAt: kickoffAt,
+      tournamentName: tournamentName,
     ));
   }
 
@@ -135,6 +144,7 @@ class CoachDashboardViewModel extends ChangeNotifier {
     required int goalsAgainst,
     required String formation,
     required String notes,
+    String? tournamentName,
   }) async {
     final team = _selectedTeam;
     final coachUid = _coachUid;
@@ -146,6 +156,8 @@ class CoachDashboardViewModel extends ChangeNotifier {
         goalsFor: goalsFor,
         goalsAgainst: goalsAgainst,
         formation: formation,
+        notes: notes,
+        tournamentName: tournamentName,
       );
       await _repository.saveCoachNotes(
         team: team,

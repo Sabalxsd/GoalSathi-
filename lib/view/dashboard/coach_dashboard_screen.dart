@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../model/team_models.dart';
@@ -7,6 +7,7 @@ import '../../viewmodel/coach_dashboard_viewmodel.dart';
 import '../widgets/app_loading_indicator.dart';
 import 'build_lineup_screen.dart';
 import 'dashboard_components.dart';
+import 'season_report_screen.dart';
 
 class CoachDashboardScreen extends StatefulWidget {
   const CoachDashboardScreen({super.key});
@@ -108,6 +109,26 @@ class _CoachDashboardScreenState extends State<CoachDashboardScreen> {
             DashboardMetric(
               label: 'Goal difference',
               value: '${completed.fold<int>(0, (sum, m) => sum + m.goalsFor - m.goalsAgainst) >= 0 ? '+' : ''}${completed.fold<int>(0, (sum, m) => sum + m.goalsFor - m.goalsAgainst)}',
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SeasonReportScreen(),
+                    ),
+                  );
+                },
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: goalCoralLight,
+                  side: BorderSide(color: goalCream.withValues(alpha: .2)),
+                ),
+                icon: const Icon(Icons.assessment_outlined),
+                label: const Text('Export Season Report (3.9)'),
+              ),
             ),
           ]),
         ),
@@ -309,13 +330,15 @@ class _CoachDashboardScreenState extends State<CoachDashboardScreen> {
   Future<void> _addMember() async {
     final uid = TextEditingController();
     final position = TextEditingController();
-    final number = TextEditingController(text: '0');
+    final number = TextEditingController(text: '7');
+    final foot = TextEditingController(text: 'Right');
     final values = await _multiFieldDialog(
-      'Add player',
+      'Add player (1.10)',
       [
         (uid, 'Player Firebase UID'),
-        (position, 'Position'),
-        (number, 'Jersey number (0–99)'),
+        (position, 'Position (GK, CB, CM, ST...)'),
+        (number, 'Jersey number (1–99)'),
+        (foot, 'Preferred foot (Right/Left/Both)'),
       ],
     );
     if (values != null && mounted) {
@@ -325,35 +348,46 @@ class _CoachDashboardScreenState extends State<CoachDashboardScreen> {
           uid: values[0],
           position: values[1],
           jerseyNumber: jersey,
+          preferredFoot: values[3],
         );
       }
     }
-    uid.dispose(); position.dispose(); number.dispose();
+    uid.dispose(); position.dispose(); number.dispose(); foot.dispose();
   }
 
   Future<void> _createMatch() async {
     final opponent = TextEditingController();
+    final tournament = TextEditingController(text: 'National League');
     final date = TextEditingController(
       text: DateTime.now().add(const Duration(days: 7)).toIso8601String().split('T').first,
     );
     final values = await _multiFieldDialog(
-      'Schedule a match',
-      [(opponent, 'Opponent'), (date, 'Date (YYYY-MM-DD)')],
+      'Schedule a match (2.15)',
+      [
+        (opponent, 'Opponent Team'),
+        (tournament, 'Tournament Tag (2.15)'),
+        (date, 'Date (YYYY-MM-DD)'),
+      ],
     );
-    final kickoff = values == null ? null : DateTime.tryParse(values[1]);
+    final kickoff = values == null ? null : DateTime.tryParse(values[2]);
     if (values != null && kickoff != null && mounted) {
-      await context.read<CoachDashboardViewModel>().createMatch(values[0], kickoff);
+      await context.read<CoachDashboardViewModel>().createMatch(
+        values[0],
+        kickoff,
+        tournamentName: values[1],
+      );
     }
-    opponent.dispose(); date.dispose();
+    opponent.dispose(); tournament.dispose(); date.dispose();
   }
 
   Future<void> _editMatch(MatchModel match) async {
     final goalsFor = TextEditingController(text: match.goalsFor.toString());
     final goalsAgainst = TextEditingController(text: match.goalsAgainst.toString());
-    final notes = TextEditingController();
+    final notes = TextEditingController(text: match.notes ?? '');
+    final tournament = TextEditingController(text: match.tournamentName ?? 'League Match');
     var status = match.status;
     var formation = match.formation;
-    final result = await showDialog<(String, String, int, int, String)?>(context: context,
+    final result = await showDialog<(String, String, int, int, String, String)?>(context: context,
       builder: (dialogContext) => StatefulBuilder(builder: (context, setDialogState) =>
         AlertDialog(
           title: Text('Match vs ${match.opponent}'),
@@ -367,15 +401,16 @@ class _CoachDashboardScreenState extends State<CoachDashboardScreen> {
               ],
               onChanged: (value) { if (value != null) setDialogState(() => status = value); },
             ),
+            _dialogField(tournament, 'Tournament Tag (2.15)'),
             _dialogField(goalsFor, 'Goals for', number: true),
             _dialogField(goalsAgainst, 'Goals against', number: true),
             DropdownButton<String>(
               value: formation,
-              items: const ['4-3-3', '4-4-2', '3-5-2'].map((value) =>
+              items: const ['4-3-3', '4-4-2', '3-5-2', '4-2-3-1', '3-4-3'].map((value) =>
                 DropdownMenuItem(value: value, child: Text(value))).toList(),
               onChanged: (value) { if (value != null) setDialogState(() => formation = value); },
             ),
-            _dialogField(notes, 'Private tactical notes', maxLines: 3),
+            _dialogField(notes, 'Post-Match Tactical Notes (2.14)', maxLines: 3),
           ])),
           actions: [
             TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
@@ -384,7 +419,7 @@ class _CoachDashboardScreenState extends State<CoachDashboardScreen> {
                 final gf = int.tryParse(goalsFor.text);
                 final ga = int.tryParse(goalsAgainst.text);
                 if (gf != null && ga != null && gf >= 0 && gf <= 99 && ga >= 0 && ga <= 99) {
-                  Navigator.pop(dialogContext, (status, formation, gf, ga, notes.text));
+                  Navigator.pop(dialogContext, (status, formation, gf, ga, notes.text, tournament.text));
                 }
               },
               child: const Text('Save'),
@@ -401,12 +436,13 @@ class _CoachDashboardScreenState extends State<CoachDashboardScreen> {
         goalsFor: result.$3,
         goalsAgainst: result.$4,
         notes: result.$5,
+        tournamentName: result.$6,
       );
       if (result.$1 == 'completed') {
         await _recordPlayerStats(match);
       }
     }
-    goalsFor.dispose(); goalsAgainst.dispose(); notes.dispose();
+    goalsFor.dispose(); goalsAgainst.dispose(); notes.dispose(); tournament.dispose();
   }
 
   Future<void> _recordPlayerStats(MatchModel match) async {

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import 'firebase_options.dart';
+import 'localization/app_localizations.dart';
 import 'model/user_model.dart';
 import 'view/authentication/widgets/sign_up.dart';
 import 'view/dashboard/admin_dashboard_screen.dart';
@@ -12,6 +13,7 @@ import 'view/widgets/app_loading_indicator.dart';
 import 'viewmodel/admin_dashboard_viewmodel.dart';
 import 'viewmodel/auth_viewmodel.dart';
 import 'viewmodel/coach_dashboard_viewmodel.dart';
+import 'viewmodel/locale_viewmodel.dart';
 import 'viewmodel/player_dashboard_viewmodel.dart';
 
 void main() async {
@@ -29,22 +31,35 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => LocaleViewModel()),
         ChangeNotifierProvider(create: (_) => AuthViewModel()),
         ChangeNotifierProvider(create: (_) => AdminDashboardViewModel()),
         ChangeNotifierProvider(create: (_) => CoachDashboardViewModel()),
         ChangeNotifierProvider(create: (_) => PlayerDashboardViewModel()),
       ],
-      child: MaterialApp(
-        title: 'Goal Sathi',
-        debugShowCheckedModeBanner: false,
-        theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(
-            seedColor: const Color(0xFF1F5C3B),
-            brightness: Brightness.dark,
-          ),
-          useMaterial3: true,
-        ),
-        home: const AuthWrapper(),
+      child: Consumer<LocaleViewModel>(
+        builder: (context, localeVM, child) {
+          return MaterialApp(
+            title: 'Goal Sathi',
+            debugShowCheckedModeBanner: false,
+            locale: localeVM.locale,
+            supportedLocales: const [
+              Locale('en'),
+              Locale('ne'),
+            ],
+            localizationsDelegates: const [
+              AppLocalizationsDelegate(),
+            ],
+            theme: ThemeData(
+              colorScheme: ColorScheme.fromSeed(
+                seedColor: const Color(0xFF1F5C3B),
+                brightness: Brightness.dark,
+              ),
+              useMaterial3: true,
+            ),
+            home: const AuthWrapper(),
+          );
+        },
       ),
     );
   }

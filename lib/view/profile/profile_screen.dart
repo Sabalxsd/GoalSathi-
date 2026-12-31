@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../viewmodel/auth_viewmodel.dart';
 import '../dashboard/match_history_screen.dart';
+import '../widgets/language_switcher.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -93,6 +94,12 @@ class ProfileScreen extends StatelessWidget {
           style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w500),
         ),
         centerTitle: true,
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: 8),
+            child: LanguageSwitcherButton(compact: true),
+          ),
+        ],
       ),
       body: SafeArea(
         child: SingleChildScrollView(
